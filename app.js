@@ -179,6 +179,16 @@ function normaliseData(raw) {
     if (s.repeat) d[s.id] = Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [];
     else d[s.id] = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   }
+  // Optional: a contacts file (vCard) kept inside the document.
+  const cf = raw.contactsFile;
+  if (cf && typeof cf === 'object' && typeof cf.vcf === 'string' && cf.vcf.length) {
+    d.contactsFile = {
+      fileName: String(cf.fileName || 'contacts.vcf'),
+      count: Number(cf.count) || 0,
+      keptAt: String(cf.keptAt || ''),
+      vcf: cf.vcf,
+    };
+  }
   return d;
 }
 
@@ -225,15 +235,29 @@ function saveDraftNow() {
   draftTimer = null;
   if (!state.data) return;
   try {
-    storage()?.setItem(DRAFT_KEY, JSON.stringify({
+    const store = storage();
+    if (!store) throw new Error('storage unavailable');
+    store.setItem(DRAFT_KEY, JSON.stringify({
       updatedAt: new Date().toISOString(),
       current: state.current,
       dirty: state.dirty,
       data: state.data,
     }));
+    setDraftError(false);
   } catch (e) {
     console.warn('Draft could not be kept in this browser', e);
+    setDraftError(true);
   }
+}
+
+/** Never fail silently: tell the user when auto-save cannot keep their work. */
+function setDraftError(failed) {
+  const el = $('draft-warning');
+  if (failed && !state.draftError) {
+    toast('⚠️ Your browser could not keep your latest changes (its storage may be full, or it is in private mode). Please use “Save file” so you don’t lose your work.');
+  }
+  state.draftError = failed;
+  if (el) el.hidden = !failed;
 }
 
 function saveDraft() {
@@ -461,8 +485,45 @@ function contactPickerSupported() {
   return 'contacts' in navigator && 'ContactsManager' in window && typeof navigator.contacts.select === 'function';
 }
 
+function keptContactsBox() {
+  const cf = state.data.contactsFile;
+  if (!cf) return null;
+  const when = cf.keptAt ? new Date(cf.keptAt).toLocaleDateString() : '';
+  return h('div', { class: 'kept-file' },
+    h('div', {},
+      h('strong', {}, '📇 Contacts file kept in this document'),
+      h('small', {}, `${cf.fileName} · ${cf.count} ${cf.count === 1 ? 'contact' : 'contacts'}${when ? ' · added ' + when : ''}`),
+      h('small', {}, 'Your family can download it and add everyone to their phone in one go.'),
+    ),
+    h('div', { class: 'kept-actions' },
+      h('button', { type: 'button', class: 'btn small', onclick: downloadKeptContacts }, 'Download .vcf'),
+      h('button', {
+        type: 'button', class: 'btn small danger',
+        onclick: () => {
+          if (!confirm('Remove the contacts file from this document? The people listed below are not affected.')) return;
+          delete state.data.contactsFile;
+          markDirty(); renderPanel();
+          toast('Contacts file removed from this document.');
+        },
+      }, 'Remove'),
+    ),
+  );
+}
+
+function downloadKeptContacts() {
+  const cf = state.data.contactsFile;
+  if (!cf) return;
+  const blob = new Blob([cf.vcf], { type: 'text/vcard' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: cf.fileName.replace(/\.(vcf|vcard)$/i, '') + '.vcf' });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
 function contactsToolbar() {
   return h('div', { class: 'import-bar' },
+    keptContactsBox(),
     h('div', { class: 'import-buttons' },
       contactPickerSupported()
         ? h('button', { type: 'button', class: 'btn', onclick: pickFromPhone }, '📱 Pick from my phone contacts')
@@ -542,8 +603,30 @@ function decodeQuotedPrintable(s, charset) {
   catch { return new TextDecoder().decode(new Uint8Array(bytes)); }
 }
 
+/** Undo vCard escaping in a single pass, so "\\n" (escaped backslash + n) stays literal. */
 function vcfUnescape(s) {
-  return s.replace(/\\n/gi, '\n').replace(/\\([,;:\\])/g, '$1');
+  return s.replace(/\\(.)/g, (m, c) => (c === 'n' || c === 'N' ? '\n' : c));
+}
+
+/**
+ * Read a contacts file as text, whatever encoding it was saved in:
+ * UTF-8 (most phones), UTF-16 (some Windows exports) or Windows-1252 (older Outlook).
+ */
+async function readVcfText(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let enc = 'utf-8';
+  if (bytes[0] === 0xFF && bytes[1] === 0xFE) enc = 'utf-16le';
+  else if (bytes[0] === 0xFE && bytes[1] === 0xFF) enc = 'utf-16be';
+  else if (bytes.length > 3 && bytes[0] !== 0 && bytes[1] === 0 && bytes[3] === 0) enc = 'utf-16le'; // no BOM
+  else if (bytes.length > 3 && bytes[0] === 0 && bytes[1] !== 0 && bytes[2] === 0) enc = 'utf-16be';
+  let text;
+  if (enc === 'utf-8') {
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch { text = new TextDecoder('windows-1252').decode(bytes); }
+  } else {
+    text = new TextDecoder(enc).decode(bytes);
+  }
+  return text.replace(/^﻿/, '');
 }
 
 /** Split on a separator that is not escaped with a backslash. */
@@ -578,9 +661,11 @@ function parseVCards(text) {
     let value = line.slice(colon + 1);
     const [nameWithGroup, ...params] = left.split(';');
     const prop = nameWithGroup.split('.').pop().toUpperCase();
-    if (prop === 'BEGIN' && /vcard/i.test(value)) { cur = { fn: '', n: '', tel: [], email: [], adr: [] }; continue; }
-    if (prop === 'END' && /vcard/i.test(value)) { if (cur) cards.push(cur); cur = null; continue; }
+    if (prop === 'BEGIN' && /vcard/i.test(value)) { cur = { fn: '', n: '', tel: [], email: [], adr: [], raw: [line] }; continue; }
+    if (prop === 'END' && /vcard/i.test(value)) { if (cur) { cur.raw.push(line); cards.push(cur); } cur = null; continue; }
     if (!cur) continue;
+    // Keep the original card text (minus photos/logos, which can be huge) so it can be stored.
+    if (prop !== 'PHOTO' && prop !== 'LOGO' && prop !== 'SOUND') cur.raw.push(line);
     const paramStr = params.join(';');
     if (/ENCODING=QUOTED-PRINTABLE/i.test(paramStr)) {
       const cs = (paramStr.match(/CHARSET=([^;:]+)/i) || [])[1];
@@ -608,6 +693,7 @@ function parseVCards(text) {
       phone: [...new Set(c.tel)].join(', '),
       email: [...new Set(c.email)].join(', '),
       address: c.adr.join('\n'),
+      raw: c.raw.join('\r\n'),
     }))
     .filter(c => c.name || c.phone || c.email);
 }
@@ -615,6 +701,9 @@ function parseVCards(text) {
 /* ---- choose which imported contacts to add ---- */
 
 let importCandidates = [];
+let importFileName = '';
+
+function keepScope() { return document.querySelector('input[name="keep-scope"]:checked').value; }
 
 async function onVcfPicked(e) {
   const files = [...e.target.files];
@@ -623,12 +712,19 @@ async function onVcfPicked(e) {
   let people = [];
   for (const f of files) {
     if (f.size > 25 * 1024 * 1024) { alert(`“${f.name}” is too large.`); continue; }
-    people = people.concat(parseVCards(await f.text()));
+    people = people.concat(parseVCards(await readVcfText(f)));
   }
   if (!people.length) { alert('No contacts were found in that file. Please choose a .vcf (vCard) file.'); return; }
   people.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   importCandidates = people.map(p => ({ ...p, checked: people.length <= 5 }));
+  importFileName = files.length === 1 ? files[0].name : 'contacts.vcf';
   $('contacts-search').value = '';
+  $('keep-vcf').checked = false;
+  document.querySelector('input[name="keep-scope"][value="all"]').checked = true;
+  $('keep-all-count').textContent = String(people.length);
+  const existing = state.data.contactsFile;
+  $('keep-replace').hidden = !existing;
+  $('keep-replace').textContent = existing ? `This will replace the contacts file already kept (${existing.fileName}, ${existing.count} contacts).` : '';
   renderContactChoices();
   $('dlg-contacts').showModal();
   $('contacts-search').focus();
@@ -651,9 +747,14 @@ function renderContactChoices() {
 
 function updateContactCount() {
   const n = importCandidates.filter(p => p.checked).length;
+  const keep = $('keep-vcf').checked;
+  const keepAll = keep && keepScope() === 'all';
+  $('keep-vcf-options').hidden = !keep;
   $('contacts-summary').textContent = `Found ${importCandidates.length} ${importCandidates.length === 1 ? 'contact' : 'contacts'}. Tick only the people you want to add. Nobody is added until you click “Add”.`;
-  $('contacts-add').textContent = n ? `Add ${n} ${n === 1 ? 'person' : 'people'}` : 'Add selected';
-  $('contacts-add').disabled = !n;
+  const btn = $('contacts-add');
+  if (n) btn.textContent = `Add ${n} ${n === 1 ? 'person' : 'people'}` + (keep ? ' & keep file' : '');
+  else btn.textContent = keepAll ? 'Keep contacts file only' : 'Add selected';
+  btn.disabled = !n && !keepAll;
 }
 
 /* ------------------------------------------------------------------ *
@@ -669,6 +770,14 @@ function toB64(bytes) {
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
+function toB64Url(str) {
+  return toB64(enc.encode(str)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function fromB64Url(s) {
+  const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
+  return dec.decode(fromB64(b64 + '='.repeat((4 - (b64.length % 4)) % 4)));
+}
+
 function fromB64(b64) {
   const s = atob(b64);
   const out = new Uint8Array(s.length);
@@ -712,6 +821,332 @@ function plainFile(data) {
 }
 
 function isEncrypted(file) { return file.encrypted !== false; }
+
+/* ------------------------------------------------------------------ *
+ * Self-opening file (.amanah.html)
+ *
+ * The saved file is a small static web page (no JavaScript, so it also
+ * works in phone previews). For protected files it has an "Open in Amanah"
+ * button whose link carries the encrypted file after the "#". Browsers never
+ * send the part after "#" to the server, and the site removes it on arrival.
+ * ------------------------------------------------------------------ */
+
+const LINK_PREFIX = '#open=';
+const MAX_LINK_LENGTH = 1_500_000; // stay under Chrome's ~2 MB URL limit
+
+function siteUrl() {
+  return location.origin + location.pathname;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/** Short labels the built-in reader needs to display the data (no functions, just text). */
+function readerSchema() {
+  return {
+    firstSteps: FIRST_STEPS,
+    sections: SCHEMA.map(s => ({
+      id: s.id, title: s.id === 'other' ? 'Other information' : s.title, icon: s.icon, repeat: !!s.repeat,
+      fields: s.fields.map(f => ({ k: f.k, label: f.label })),
+    })),
+  };
+}
+
+async function sha256Base64(text) {
+  const digest = await crypto.subtle.digest('SHA-256', enc.encode(text));
+  return toB64(new Uint8Array(digest));
+}
+
+/**
+ * The built-in reader. This function is copied, as source code, into every saved
+ * .amanah.html file, so it must be completely self-contained: it may only use
+ * browser built-ins and the two JSON blocks in the page. It never touches the
+ * network (the file's Content-Security-Policy forbids it anyway).
+ */
+function amanahReader() {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var el = function (tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = String(text);
+    return n;
+  };
+  var has = function (v) { return v != null && String(v).trim() !== ''; };
+
+  var file, schema;
+  try {
+    file = JSON.parse($('amanah-data').textContent);
+    schema = JSON.parse($('amanah-schema').textContent);
+  } catch (e) { return; }
+
+  var protectedFile = file.encrypted !== false;
+  var card = $('reader');
+  card.hidden = false;
+  var openLink = document.querySelector('a.open');
+  if (openLink) openLink.classList.add('secondary'); // "Read it here" is now the main action
+
+  if (protectedFile && !(window.crypto && crypto.subtle)) {
+    $('reader-form').hidden = true;
+    $('reader-msg').textContent = 'This browser cannot unlock the file here. Please use the “Open in Amanah” button or the steps below.';
+    return;
+  }
+  if (!protectedFile) {
+    $('reader-pass').hidden = true;
+    $('reader-go').textContent = 'Show everything';
+  }
+
+  function b64(s) {
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  async function unlock(pass) {
+    var te = new TextEncoder();
+    var base = await crypto.subtle.importKey('raw', te.encode(pass.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+    var key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: b64(file.kdf.salt), iterations: file.kdf.iterations, hash: file.kdf.hash || 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(file.cipher.iv) }, key, b64(file.data));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+
+  function dl(fields, obj) {
+    var list = el('dl');
+    fields.forEach(function (f) {
+      if (!has(obj[f.k])) return;
+      list.append(el('dt', null, f.label), el('dd', null, obj[f.k]));
+    });
+    return list.children.length ? list : null;
+  }
+
+  function render(data, savedAt) {
+    var view = $('reader-view');
+    view.replaceChildren();
+    var me = (data && data.me) || {};
+    var bar = el('div', 'toolbar');
+    var printBtn = el('button', 'btn', 'Print / save as PDF');
+    printBtn.type = 'button';
+    printBtn.addEventListener('click', function () { window.print(); });
+    var lockBtn = el('button', 'btn ghost', 'Close');
+    lockBtn.type = 'button';
+    lockBtn.addEventListener('click', function () {
+      view.replaceChildren(); view.hidden = true;
+      document.body.classList.remove('reading');
+      $('reader-pass').value = '';
+    });
+    bar.append(printBtn, lockBtn);
+    view.append(bar, el('h1', null, 'Final wishes of ' + (me.fullName || '—')));
+    if (savedAt) view.append(el('p', 'muted', 'Last saved ' + new Date(savedAt).toLocaleString()));
+
+    view.append(el('h2', null, 'First steps for the family'));
+    var ol = el('ol');
+    schema.firstSteps.forEach(function (s) { ol.append(el('li', null, s)); });
+    view.append(ol);
+
+    schema.sections.forEach(function (s) {
+      var v = data[s.id];
+      if (s.repeat) {
+        if (!Array.isArray(v)) return;
+        var items = v.filter(function (it) { return it && s.fields.some(function (f) { return has(it[f.k]); }); });
+        if (!items.length) return;
+        view.append(el('h2', null, s.icon + ' ' + s.title));
+        items.forEach(function (it) {
+          var box = el('div', 'item');
+          if (s.id === 'other') {
+            if (has(it.title)) box.append(el('h3', null, it.title));
+            if (has(it.value)) box.append(el('p', 'text', it.value));
+          } else {
+            var list = dl(s.fields, it);
+            if (list) box.append(list);
+          }
+          view.append(box);
+        });
+      } else if (v && typeof v === 'object') {
+        var list = dl(s.fields, v);
+        if (!list) return;
+        view.append(el('h2', null, s.icon + ' ' + s.title), list);
+      }
+    });
+
+    var cf = data.contactsFile;
+    if (cf && typeof cf.vcf === 'string' && cf.vcf) {
+      view.append(el('h2', null, '📇 Contacts file'));
+      view.append(el('p', null, (cf.count || '') + ' contacts are kept in this file. Download them to add everyone to a phone.'));
+      var dlBtn = el('button', 'btn', 'Download contacts (.vcf)');
+      dlBtn.type = 'button';
+      dlBtn.addEventListener('click', function () {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([cf.vcf], { type: 'text/vcard' }));
+        a.download = String(cf.fileName || 'contacts.vcf').replace(/\.(vcf|vcard)$/i, '') + '.vcf';
+        document.body.append(a); a.click(); a.remove();
+      });
+      view.append(dlBtn);
+    }
+    view.append(el('p', 'muted', 'This document records personal wishes. It is not in itself a legally valid will.'));
+    view.hidden = false;
+    document.body.classList.add('reading');
+    window.scrollTo(0, 0);
+  }
+
+  $('reader-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var msg = $('reader-msg'), btn = $('reader-go');
+    msg.textContent = '';
+    if (!protectedFile) { render(file.data || {}, file.savedAt); return; }
+    var pass = $('reader-pass').value;
+    if (!pass) { msg.textContent = 'Please type the passphrase.'; return; }
+    btn.disabled = true; btn.textContent = 'Unlocking…';
+    try {
+      var payload = await unlock(pass);
+      render(payload.data || {}, payload.savedAt);
+    } catch (err) {
+      msg.textContent = 'That passphrase is not correct.';
+    } finally {
+      btn.disabled = false; btn.textContent = protectedFile ? 'Read' : 'Show everything';
+    }
+  });
+}
+
+async function buildAmanahHtml(file) {
+  const site = siteUrl();
+  const json = JSON.stringify(file);
+  const protectedFile = isEncrypted(file);
+  const link = protectedFile ? site + LINK_PREFIX + toB64Url(json) : null;
+  const canLink = link && link.length <= MAX_LINK_LENGTH;
+  const saved = new Date().toLocaleString();
+  // Safe inside <script type="application/json">: "<" can never close the tag.
+  const dataBlock = json.replace(/</g, '\\u003c');
+  const schemaBlock = JSON.stringify(readerSchema()).replace(/</g, '\\u003c');
+  // Browsers turn \r\n into \n inside <script> before checking the CSP hash, so normalise first.
+  const readerJs = ('(' + amanahReader.toString() + ')();').replace(/\r\n?/g, '\n');
+  const readerHash = await sha256Base64(readerJs);
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${readerHash}'; img-src blob: data:; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="generator" content="Amanah">
+<title>Amanah file</title>
+<style>
+  :root { --bg:#f6f4ef; --card:#fff; --text:#1f2a2a; --muted:#5f6b6a; --accent:#1f6f5c; --ink:#fff; --soft:#e3f0ec; --warn:#fff4e0; --warn-ink:#7a4b00; --border:#e2ddd2; --danger:#b4412f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121615; --card:#1a201f; --text:#e7ecea; --muted:#9aa7a4; --accent:#4fb596; --ink:#0b1311; --soft:#1d2f2a; --warn:#3a2e17; --warn-ink:#f3cf8e; --border:#2d3634; --danger:#e8806e; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+  main { max-width:620px; margin:0 auto; padding:2rem 1.25rem 3rem; }
+  .brand { display:flex; align-items:center; gap:.6rem; font-weight:700; font-size:1.1rem; margin-bottom:1.5rem; }
+  .logo { width:38px; height:38px; display:grid; place-items:center; border-radius:10px; background:var(--accent); color:var(--ink); font-size:1.3rem; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:1.4rem; margin-bottom:1rem; }
+  h1 { font-size:1.5rem; margin:0 0 .5rem; line-height:1.25; }
+  h2 { font-size:1.1rem; margin:1.4rem 0 .4rem; }
+  .card h2 { margin-top:0; }
+  h3 { font-size:1rem; margin:0 0 .3rem; }
+  p { margin:.5rem 0; }
+  .muted { color:var(--muted); font-size:.92rem; }
+  .open { display:block; text-align:center; background:var(--accent); color:var(--ink); text-decoration:none; font-weight:700; font-size:1.1rem; padding:1rem; border-radius:12px; margin:1rem 0 .6rem; }
+  .open.secondary { background:transparent; color:var(--accent); border:2px solid var(--accent); padding:.8rem; font-size:1rem; }
+  .warn { background:var(--warn); color:var(--warn-ink); border-radius:10px; padding:.8rem 1rem; font-size:.92rem; }
+  ol { padding-left:1.3rem; margin:.5rem 0 0; }
+  li { margin:.35rem 0; }
+  a.site { color:var(--accent); word-break:break-all; }
+  .btn { font:inherit; font-weight:600; border:1px solid var(--border); background:var(--card); color:var(--text); border-radius:10px; padding:.65rem 1.1rem; cursor:pointer; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--ink); }
+  .btn.ghost { background:transparent; }
+  .btn:disabled { opacity:.6; }
+  .pass-row { display:flex; gap:.5rem; margin:.8rem 0 .4rem; flex-wrap:wrap; }
+  .pass-row input { flex:1; min-width:180px; font:inherit; padding:.65rem .8rem; border:1px solid var(--border); border-radius:10px; background:var(--bg); color:var(--text); }
+  .error { color:var(--danger); min-height:1.2em; margin:.3rem 0 0; font-size:.92rem; }
+  .toolbar { display:flex; gap:.5rem; justify-content:flex-end; margin-bottom:1rem; }
+  #reader-view { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:1.4rem; }
+  dl { display:grid; grid-template-columns:minmax(0,38%) minmax(0,1fr); gap:.3rem 1rem; margin:.3rem 0; }
+  dt { font-weight:600; }
+  dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .item { border:1px solid var(--border); border-radius:10px; padding:.7rem .9rem; margin:.5rem 0; }
+  .text { white-space:pre-wrap; margin:0; }
+  body.reading .intro { display:none; }
+  @media (max-width:520px) { dl { grid-template-columns:1fr; } dd { margin-bottom:.4rem; } }
+  @media print {
+    body { background:#fff; color:#000; }
+    .intro, .toolbar, .brand { display:none !important; }
+    #reader-view { border:0; padding:0; }
+    .btn { display:none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span class="logo">☾</span> Amanah</div>
+  <div class="intro">
+    <div class="card">
+      <h1>This is an Amanah file</h1>
+      <p>It holds someone’s final wishes: who to inform, janazah wishes, debts, wasiyyah and where things are.</p>
+      ${protectedFile
+        ? `<p class="muted">🔒 It is protected with a passphrase. Ask the person who gave you this file for it. It should never be sent in the same chat as this file.</p>`
+        : `<p class="warn">⚠️ This file is <strong>not</strong> protected with a passphrase.</p>`}
+    </div>
+
+    <div class="card" id="reader" hidden>
+      <h2>Read it here</h2>
+      <p class="muted">${protectedFile ? 'Type the passphrase to read everything on this device.' : 'Show everything in this file.'} Nothing is sent anywhere, and this works without internet.</p>
+      <form id="reader-form" autocomplete="off">
+        <div class="pass-row" id="reader-pass-row">
+          <input type="password" id="reader-pass" placeholder="Passphrase" aria-label="Passphrase">
+          <button class="btn primary" id="reader-go" type="submit">Read</button>
+        </div>
+      </form>
+      <p class="error" id="reader-msg" role="alert"></p>
+    </div>
+
+    ${canLink
+      ? `<div class="card">
+      <h2>Open in the Amanah website</h2>
+      <p class="muted">To make changes, or if “Read it here” doesn’t appear on your phone.</p>
+      <a class="open" href="${escapeHtml(link)}">Open in Amanah</a>
+      <p class="muted">You will be asked for the passphrase. Nothing is uploaded: the file travels inside the link and stays in your browser.</p>
+    </div>`
+      : ''}
+
+    <div class="card">
+      <h2>${canLink ? 'Nothing working?' : 'Open it on the Amanah website'}</h2>
+      <ol>
+        <li>Save this file to your phone or computer. In WhatsApp, tap the file, then “Save to Files” (iPhone) or download it (Android).</li>
+        <li>Go to <a class="site" href="${escapeHtml(site)}">${escapeHtml(site)}</a></li>
+        <li>Tap <strong>“Open my file”</strong> and choose this file.</li>
+      </ol>
+    </div>
+    <p class="muted">Saved ${escapeHtml(saved)}. Keep the newest copy and delete older ones.</p>
+  </div>
+
+  <div id="reader-view" hidden></div>
+</main>
+<script type="application/json" id="amanah-data">${dataBlock}</script>
+<script type="application/json" id="amanah-schema">${schemaBlock}</script>
+<script>${readerJs}</script>
+</body>
+</html>
+`;
+}
+
+/** Opened via the "Open in Amanah" button: https://site/#open=<encrypted file>. */
+function handleOpenLink() {
+  if (!location.hash.startsWith(LINK_PREFIX)) return;
+  const payload = location.hash.slice(LINK_PREFIX.length);
+  // Remove the data from the address bar and this history entry straight away.
+  history.replaceState(null, '', location.pathname + location.search);
+  let parsed = null;
+  try { parsed = JSON.parse(fromB64Url(payload)); } catch { /* handled below */ }
+  if (!parsed || parsed.app !== 'Amanah' || !isEncrypted(parsed)) {
+    alert('This link does not contain a valid Amanah file. Try opening the file itself with “Open my file”.');
+    return;
+  }
+  openParsed(parsed, 'Amanah file from link');
+}
 
 async function decryptFile(file, passphrase) {
   if (!file || file.app !== 'Amanah' || !file.kdf || !file.cipher || !file.data) throw new Error('format');
@@ -789,10 +1224,10 @@ async function doSave(e) {
   btn.disabled = true; btn.textContent = encrypt ? 'Encrypting…' : 'Saving…';
   try {
     const file = encrypt ? await encryptData(state.data, p1) : plainFile(state.data);
-    const blob = new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' });
+    const blob = new Blob([await buildAmanahHtml(file)], { type: 'text/html' });
     const name = (state.data.me.fullName || 'my').trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'my';
     const date = new Date().toISOString().slice(0, 10);
-    const a = h('a', { href: URL.createObjectURL(blob), download: `${name}-amanah-${date}.amanah` });
+    const a = h('a', { href: URL.createObjectURL(blob), download: `${name}-${date}.amanah.html` });
     document.body.append(a);
     a.click();
     a.remove();
@@ -827,16 +1262,43 @@ function onFilePicked(e) {
 
 /** Load a .amanah file (from the picker or drag-and-drop) for editing. */
 async function openFile(f) {
-  if (f.size > 20 * 1024 * 1024) { alert('That file is too large to be an Amanah file.'); return; }
-  let parsed;
-  try { parsed = JSON.parse(await f.text()); } catch { parsed = null; }
-  if (!parsed || parsed.app !== 'Amanah') { alert('“' + f.name + '” does not look like an Amanah file.'); return; }
+  if (f.size > 30 * 1024 * 1024) { alert('That file is too large to be an Amanah file.'); return; }
+  const parsed = extractAmanah(await f.text());
+  if (!parsed) { alert('“' + f.name + '” does not look like an Amanah file.'); return; }
+  openParsed(parsed, f.name);
+}
+
+/**
+ * Accepts either format:
+ *   - .amanah.html: a small web page with the data in <script type="application/json" id="amanah-data">
+ *   - .amanah:      plain JSON (older files)
+ */
+function extractAmanah(text) {
+  let json = null;
+  const trimmed = text.replace(/^﻿/, '').trimStart();
+  if (trimmed.startsWith('{')) {
+    json = trimmed;
+  } else if (/<html|<!doctype/i.test(trimmed.slice(0, 500))) {
+    // DOMParser builds an inert document: nothing in it runs.
+    const doc = new DOMParser().parseFromString(trimmed, 'text/html');
+    json = doc.getElementById('amanah-data')?.textContent || null;
+  }
+  if (!json) return null;
+  try {
+    const parsed = JSON.parse(json);
+    return parsed && parsed.app === 'Amanah' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function openParsed(parsed, label) {
   // Ask only after a file is chosen, so the browser never blocks the file picker.
   if (state.data) saveDraftNow();
   if (!okToReplaceDraft()) return;
   if (!isEncrypted(parsed)) { loadPayload(parsed); return; }
   state.pendingFile = parsed;
-  $('open-filename').textContent = f.name;
+  $('open-filename').textContent = label;
   $('open-pass').value = '';
   $('open-error').textContent = '';
   $('dlg-open').showModal();
@@ -917,6 +1379,10 @@ function buildPrintView() {
       parts.push(h('h2', {}, s.title));
       parts.push(h('dl', {}, fields.map(f => [h('dt', {}, f.label), h('dd', {}, v[f.k])])));
     }
+  }
+  if (d.contactsFile) {
+    parts.push(h('h2', {}, 'Contacts file'));
+    parts.push(h('p', {}, `The digital Amanah file also contains a contacts file with ${d.contactsFile.count} contacts (${d.contactsFile.fileName}). Open the Amanah file on the website, go to “People to inform” and choose “Download .vcf” to add them all to a phone.`));
   }
   parts.push(h('p', { class: 'pv-meta' }, 'This document records personal wishes. It is not in itself a legally valid will.'));
   pv.replaceChildren(...parts);
@@ -1009,10 +1475,27 @@ $('contacts-none').addEventListener('click', () => { importCandidates.forEach(p 
 $('form-contacts').addEventListener('submit', e => {
   e.preventDefault();
   const chosen = importCandidates.filter(p => p.checked);
+  let kept = null;
+  if ($('keep-vcf').checked) {
+    const cards = keepScope() === 'all' ? importCandidates : chosen;
+    if (cards.length) {
+      kept = {
+        fileName: importFileName || 'contacts.vcf',
+        count: cards.length,
+        keptAt: new Date().toISOString(),
+        vcf: cards.map(c => c.raw).join('\r\n') + '\r\n',
+      };
+      state.data.contactsFile = kept;
+    }
+  }
   $('dlg-contacts').close();
   importCandidates = [];
   if (chosen.length) addContacts(chosen);
+  else if (kept) { markDirty(); renderPanel(); }
+  if (kept) setTimeout(() => toast(`Contacts file kept in your document (${kept.count} contacts).`), chosen.length ? 5200 : 0);
 });
+$('keep-vcf').addEventListener('change', updateContactCount);
+document.querySelectorAll('input[name="keep-scope"]').forEach(r => r.addEventListener('change', updateContactCount));
 $('dlg-contacts').addEventListener('close', () => { importCandidates = []; $('contacts-list').replaceChildren(); });
 $('dlg-wipe').addEventListener('close', () => {
   const v = $('dlg-wipe').returnValue;
@@ -1063,4 +1546,9 @@ if (!window.crypto?.subtle) {
   document.querySelector('.assurance').textContent =
     '⚠️ This browser cannot encrypt securely. Please open this page over https:// in an up-to-date browser.';
   $('btn-new').disabled = $('btn-open').disabled = $('btn-open-top').disabled = true;
+} else {
+  handleOpenLink();
+  window.addEventListener('hashchange', handleOpenLink);
 }
+
+// Source code: https://github.com/usmanthedeveloper/amanah-wasiyyah

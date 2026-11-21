@@ -47,7 +47,7 @@
           <button class="btn big" id="btn-open" type="button">Open my file to edit</button>
           <input type="file" id="file-input" hidden>
         </div>
-        <p class="drop-hint">Already have a <code>.amanah</code> file? Open it to read or edit it, or drag it onto this page.</p>
+        <p class="drop-hint">Already have an Amanah file (<code>.amanah.html</code>)? Open it to read or edit it, or drag it onto this page.</p>
         <p class="assurance">
           🔒 Nothing you type is ever sent to or stored on our server. As you type, it is kept only in
           this browser on this device, so you can come back later. You can wipe it at any time.
@@ -58,7 +58,7 @@
         <h2>How it works</h2>
         <ol class="steps">
           <li><strong>Fill it in.</strong> Everything happens in your browser. There are no accounts and no database. Your work is kept automatically in this browser as you type.</li>
-          <li><strong>Save your file.</strong> You get one <code>.amanah</code> file. We recommend protecting it with a passphrase: your browser then encrypts everything (AES-256) before it downloads.</li>
+          <li><strong>Save your file.</strong> You get one <code>.amanah.html</code> file that opens in any browser. We recommend protecting it with a passphrase: your browser then encrypts everything (AES-256) before it downloads.</li>
           <li><strong>Keep the file anywhere.</strong> Google Drive, Dropbox, OneDrive, iCloud, a USB stick, or email. If it is protected, nobody can read it without the passphrase.</li>
           <li><strong>Tell the right people.</strong> Share the file link with your executor or family. Give them the passphrase <em>separately</em>, for example in a sealed envelope or with your solicitor.</li>
           <li><strong>Update it any time.</strong> Open the file here, make changes, and save again.</li>
@@ -81,6 +81,7 @@
       <aside class="sidebar">
         <nav id="section-nav" aria-label="Sections"></nav>
         <div class="progress-note" id="dirty-note" hidden>● Unsaved changes</div>
+        <div class="draft-warning" id="draft-warning" hidden role="alert">⚠️ Auto-save is not working in this browser. Use “Save file” to keep your work.</div>
       </aside>
       <main class="panel" id="panel"></main>
     </div>
@@ -105,6 +106,10 @@
           to connect to the internet. Even if the code tried to send your data, your browser would refuse.
         </p>
       </details>
+      <p class="footer-source">
+        Open source. Read every line of the code on
+        <a href="https://github.com/usmanthedeveloper/amanah-wasiyyah" target="_blank" rel="noopener noreferrer">GitHub</a>.
+      </p>
     </footer>
   </div>
 
@@ -115,7 +120,7 @@
   <dialog id="dlg-save">
     <form method="dialog" id="form-save">
       <h2>Save file</h2>
-      <p class="muted">You will get one <strong>.amanah</strong> file. Keep it in Google Drive, Dropbox, on a USB stick, or anywhere you like.</p>
+      <p class="muted">You will get one <strong>.amanah.html</strong> file. It opens in any browser. Keep it in Google Drive, Dropbox, on a USB stick, or send it on WhatsApp.</p>
 
       <div class="choices" role="radiogroup" aria-label="Protection">
         <label class="choice">
@@ -191,6 +196,22 @@
         <button class="btn small ghost" type="button" id="contacts-none">Clear</button>
       </div>
       <div class="contacts-list" id="contacts-list"></div>
+
+      <div class="keep-file">
+        <label class="keep-toggle">
+          <input type="checkbox" id="keep-vcf">
+          <span>
+            <strong>Also keep a copy of this contacts file in my Amanah document</strong>
+            <small>Your family can download it later and add everyone to their phone. Photos are left out to keep the file small.</small>
+          </span>
+        </label>
+        <div id="keep-vcf-options" class="keep-options" hidden>
+          <label><input type="radio" name="keep-scope" value="all" checked> All <span id="keep-all-count"></span> contacts in the file</label>
+          <label><input type="radio" name="keep-scope" value="chosen"> Only the people I tick above</label>
+          <p class="muted" id="keep-replace" hidden></p>
+        </div>
+      </div>
+
       <div class="dlg-actions">
         <button class="btn ghost" type="button" data-close>Cancel</button>
         <button class="btn primary" id="contacts-add" value="add">Add selected</button>

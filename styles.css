@@ -142,6 +142,10 @@ h1, h2 { line-height: 1.25; }
   border-radius: 99px; padding: 0 .4rem; color: var(--muted);
 }
 .progress-note { margin: 1rem .75rem 0; font-size: .85rem; color: var(--warn-ink); }
+.draft-warning {
+  margin: .75rem .5rem 0; padding: .6rem .75rem; border-radius: 10px;
+  background: var(--warn-bg); color: var(--warn-ink); font-size: .85rem;
+}
 
 .panel { padding: 1.75rem 1.5rem 4rem; min-width: 0; }
 .panel h1 { margin: 0 0 .4rem; font-size: 1.6rem; }
@@ -215,6 +219,19 @@ dialog.wide-dialog { width: min(560px, calc(100vw - 2rem)); }
 .contact-row input { width: auto; accent-color: var(--accent); flex: none; }
 .contact-row small { display: block; color: var(--muted); }
 .contacts-list > p { padding: 1rem; margin: 0; }
+.keep-file { margin-top: .9rem; border: 1px solid var(--border); border-radius: 10px; padding: .75rem .9rem; }
+.keep-toggle { display: flex; gap: .7rem; align-items: flex-start; cursor: pointer; }
+.keep-toggle input, .keep-options input { width: auto; accent-color: var(--accent); margin-top: .3rem; flex: none; }
+.keep-toggle small { display: block; color: var(--muted); font-size: .85rem; }
+.keep-options { margin: .6rem 0 0 1.8rem; display: grid; gap: .35rem; font-size: .95rem; }
+.keep-options label { display: flex; gap: .5rem; align-items: flex-start; cursor: pointer; }
+.keep-options p { margin: .2rem 0 0; font-size: .85rem; }
+.kept-file {
+  display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap;
+  background: var(--accent-soft); border-radius: 10px; padding: .7rem .9rem; margin-bottom: .8rem;
+}
+.kept-file small { display: block; color: var(--muted); }
+.kept-actions { display: flex; gap: .4rem; }
 
 /* ---------- Resume draft ---------- */
 .resume {
@@ -240,6 +257,8 @@ dialog.wide-dialog { width: min(560px, calc(100vw - 2rem)); }
 .site-footer > * { max-width: 760px; margin-left: auto; margin-right: auto; }
 .footer-main { margin-top: 0; margin-bottom: .6rem; }
 .footer-main strong { color: var(--text); }
+.footer-source { margin-top: .9rem; margin-bottom: 0; font-size: .85rem; }
+.footer-source a { color: var(--accent); }
 .proof summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .proof ol { padding-left: 1.25rem; margin: .75rem auto .5rem; }
 .proof li { margin: .3rem 0; }
