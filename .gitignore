@@ -1,0 +1,6 @@
+# Never commit personal data files
+*.amanah
+# Local tooling
+__pycache__/
+.claude/settings.local.json
+.vscode/

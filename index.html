@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    Security: this page may only load its own script and stylesheet, and is
+    forbidden from making ANY network request (connect-src falls back to 'none').
+    Your information can never be sent anywhere, even by mistake.
+  -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Amanah — Final Wishes</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">☾</span>
+        <div>
+          <div class="brand-name">Amanah</div>
+          <div class="brand-sub">Final wishes, kept private</div>
+        </div>
+      </div>
+      <nav class="actions" id="actions" hidden>
+        <button class="btn" id="btn-open-top" type="button">Open file</button>
+        <button class="btn" id="btn-print" type="button">Print / PDF</button>
+        <button class="btn primary" id="btn-save" type="button">Save file</button>
+        <button class="btn ghost" id="btn-close" type="button" title="Back to the home page. Your draft stays in this browser.">Home</button>
+        <button class="btn danger" id="btn-wipe" type="button" title="Remove everything from this browser">Wipe</button>
+      </nav>
+    </header>
+
+    <!-- Home screen -->
+    <main id="home" class="home">
+      <section class="hero">
+        <h1>Leave clear instructions for the people you love.</h1>
+        <p class="lead">
+          Who to call, your janazah wishes, your debts, your wasiyyah, and where everything is.
+          All in one place, saved as a file that only you control.
+        </p>
+        <div class="resume" id="resume" hidden></div>
+        <div class="hero-actions">
+          <button class="btn primary big" id="btn-new" type="button">Start new</button>
+          <button class="btn big" id="btn-open" type="button">Open my file to edit</button>
+          <input type="file" id="file-input" hidden>
+        </div>
+        <p class="drop-hint">Already have a <code>.amanah</code> file? Open it to read or edit it, or drag it onto this page.</p>
+        <p class="assurance">
+          🔒 Nothing you type is ever sent to or stored on our server. As you type, it is kept only in
+          this browser on this device, so you can come back later. You can wipe it at any time.
+        </p>
+      </section>
+
+      <section class="how">
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li><strong>Fill it in.</strong> Everything happens in your browser. There are no accounts and no database. Your work is kept automatically in this browser as you type.</li>
+          <li><strong>Save your file.</strong> You get one <code>.amanah</code> file. We recommend protecting it with a passphrase: your browser then encrypts everything (AES-256) before it downloads.</li>
+          <li><strong>Keep the file anywhere.</strong> Google Drive, Dropbox, OneDrive, iCloud, a USB stick, or email. If it is protected, nobody can read it without the passphrase.</li>
+          <li><strong>Tell the right people.</strong> Share the file link with your executor or family. Give them the passphrase <em>separately</em>, for example in a sealed envelope or with your solicitor.</li>
+          <li><strong>Update it any time.</strong> Open the file here, make changes, and save again.</li>
+        </ol>
+      </section>
+
+      <section class="how">
+        <h2>Please note</h2>
+        <ul class="notes">
+          <li><strong>If you forget your passphrase, nobody can recover a protected file, including us.</strong></li>
+          <li>This is a companion to an Islamic will, <em>not</em> a replacement for one. In most countries a will must be signed and witnessed to be legally valid.</li>
+          <li>Your draft in this browser is <em>not</em> encrypted. On a shared or work computer, save your file and then use <strong>Wipe</strong> when you are done.</li>
+          <li>A printed or PDF copy is <em>not</em> encrypted. Keep it somewhere safe.</li>
+        </ul>
+      </section>
+    </main>
+
+    <!-- Editor -->
+    <div id="editor" class="editor" hidden>
+      <aside class="sidebar">
+        <nav id="section-nav" aria-label="Sections"></nav>
+        <div class="progress-note" id="dirty-note" hidden>● Unsaved changes</div>
+      </aside>
+      <main class="panel" id="panel"></main>
+    </div>
+
+    <footer class="site-footer">
+      <p class="footer-main">
+        🔒 <strong>Nothing you type is ever sent anywhere or saved on our server.</strong>
+        There is no database and no server storage. Your draft is kept only in this browser, on this device,
+        until you wipe it or clear your browser data.
+      </p>
+      <details class="proof">
+        <summary>Don’t take our word for it. Check it yourself.</summary>
+        <ol>
+          <li>On a computer, press <kbd>F12</kbd> (or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd>; on a Mac <kbd>⌘</kbd>+<kbd>⌥</kbd>+<kbd>I</kbd>) to open the browser’s developer tools.</li>
+          <li>Click the <strong>Network</strong> tab.</li>
+          <li>Fill in the form, open a file, and save a file.</li>
+          <li>Nothing new appears in the list. Nothing is uploaded, because there is nowhere for it to go.
+            (If you reload the page you will see the site’s own three files load: <code>index.html</code>, <code>app.js</code> and <code>styles.css</code>. That is the page downloading to you, not your data going out.)</li>
+        </ol>
+        <p>
+          The page is also locked by a <em>Content-Security-Policy</em> that tells your browser to block any attempt
+          to connect to the internet. Even if the code tried to send your data, your browser would refuse.
+        </p>
+      </details>
+    </footer>
+  </div>
+
+  <!-- Print view (built on demand, only visible when printing) -->
+  <div id="print-view" aria-hidden="true"></div>
+
+  <!-- Save dialog -->
+  <dialog id="dlg-save">
+    <form method="dialog" id="form-save">
+      <h2>Save file</h2>
+      <p class="muted">You will get one <strong>.amanah</strong> file. Keep it in Google Drive, Dropbox, on a USB stick, or anywhere you like.</p>
+
+      <div class="choices" role="radiogroup" aria-label="Protection">
+        <label class="choice">
+          <input type="radio" name="protect" value="encrypt" checked>
+          <span>
+            <strong>🔒 Protect with a passphrase</strong> <span class="tag">Recommended</span>
+            <small>Only someone with the passphrase can read it.</small>
+          </span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="protect" value="plain">
+          <span>
+            <strong>📄 Don’t protect</strong>
+            <small>Anyone who gets the file can read it. Simpler, but less private.</small>
+          </span>
+        </label>
+      </div>
+
+      <div id="pass-area">
+        <p class="muted small-print">Your family will need this passphrase to open the file. <strong>It cannot be recovered if lost.</strong></p>
+        <label class="field">
+          <span>Passphrase</span>
+          <div class="pass-row">
+            <input type="password" id="save-pass" autocomplete="new-password">
+            <button class="btn small" type="button" id="btn-toggle-pass">Show</button>
+          </div>
+        </label>
+        <label class="field">
+          <span>Repeat passphrase</span>
+          <input type="password" id="save-pass2" autocomplete="new-password">
+        </label>
+        <div class="strength" id="strength"></div>
+        <button class="btn small" type="button" id="btn-generate">Suggest a strong passphrase</button>
+      </div>
+
+      <div class="check warn" id="plain-warning" hidden>
+        <p>This file will <strong>not</strong> be protected. Anyone who can see it, for example on a shared drive or in an email, can read everything in it.</p>
+      </div>
+
+      <p class="error" id="save-error" role="alert"></p>
+      <div class="dlg-actions">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn primary" id="btn-do-save" value="save">Save file</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Open dialog -->
+  <dialog id="dlg-open">
+    <form method="dialog" id="form-open">
+      <h2>Open file</h2>
+      <p class="muted" id="open-filename"></p>
+      <label class="field">
+        <span>Passphrase</span>
+        <input type="password" id="open-pass" autocomplete="current-password" required>
+      </label>
+      <p class="error" id="open-error" role="alert"></p>
+      <div class="dlg-actions">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn primary" id="btn-do-open" value="open">Unlock</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Choose contacts from an imported .vcf file -->
+  <dialog id="dlg-contacts" class="wide-dialog">
+    <form method="dialog" id="form-contacts">
+      <h2>Choose who to add</h2>
+      <p class="muted" id="contacts-summary"></p>
+      <input type="search" id="contacts-search" placeholder="Search by name, phone or email" autocomplete="off">
+      <div class="contacts-tools">
+        <button class="btn small ghost" type="button" id="contacts-all">Select all shown</button>
+        <button class="btn small ghost" type="button" id="contacts-none">Clear</button>
+      </div>
+      <div class="contacts-list" id="contacts-list"></div>
+      <div class="dlg-actions">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn primary" id="contacts-add" value="add">Add selected</button>
+      </div>
+    </form>
+  </dialog>
+  <input type="file" id="vcf-input" accept=".vcf,.vcard,text/vcard,text/x-vcard" multiple hidden>
+
+  <!-- Wipe dialog -->
+  <dialog id="dlg-wipe">
+    <form method="dialog">
+      <h2>Wipe from this browser?</h2>
+      <p>This removes everything you have entered from this browser and this device. It cannot be undone.</p>
+      <div class="check warn"><p id="wipe-status"></p></div>
+      <p class="muted">Your saved files (for example in Google Drive) are not affected.</p>
+      <div class="dlg-actions wrap">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn danger" value="wipe">Wipe now</button>
+        <button class="btn primary" value="save-then-wipe">Save file, then wipe</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Print warning dialog -->
+  <dialog id="dlg-print">
+    <form method="dialog">
+      <h2>Print or save as PDF</h2>
+      <p>The printed copy or PDF will <strong>not be encrypted</strong>. Anyone who finds it can read it.</p>
+      <p class="muted">Keep it in a safe place, for example with your will or your solicitor. To save as PDF, choose “Save as PDF” as the printer.</p>
+      <div class="dlg-actions">
+        <button class="btn ghost" value="cancel">Cancel</button>
+        <button class="btn primary" value="print">Continue</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
