@@ -9,7 +9,19 @@
  *   { app, version, notice, kdf: {name, hash, iterations, salt}, cipher: {name, iv}, data }
  * Encryption: PBKDF2-SHA256 (600k iterations) -> AES-256-GCM, via the Web Crypto API.
  */
+
+/*
+ * The whole app is one function so that a saved file can contain a copy of it
+ * (amanahApp.toString()). It runs in two places:
+ *   - on the website, and
+ *   - inside a saved .amanah.html file, where EMBEDDED holds that file's data.
+ */
+function amanahApp() {
 'use strict';
+
+const EMBEDDED = document.getElementById('amanah-data');
+// The page as written, before anything changes it: this goes into saved files.
+const APP_MARKUP = [...document.querySelectorAll('#app, #print-view, body > dialog, #vcf-input')].map(el => el.outerHTML).join('\n');
 
 /* ------------------------------------------------------------------ *
  * Schema: every section of the form is described here.
@@ -44,6 +56,32 @@ const SCHEMA = [
       { k: 'email', label: 'Email', type: 'email' },
       { k: 'address', label: 'Address', type: 'textarea', rows: 2 },
       { k: 'notes', label: 'Notes', type: 'textarea', rows: 2 },
+    ],
+  },
+  {
+    id: 'family', title: 'My family and heirs', icon: '👪', repeat: true, itemName: 'relative',
+    intro: 'Your husband or wife, children, parents, brothers and sisters, including anyone you are not in touch with. Whoever works out the inheritance (fara’id) will need this. It does not decide the shares: ask a scholar for that.',
+    fields: [
+      { k: 'name', label: 'Name' },
+      { k: 'relation', label: 'Relation to me', type: 'select', options: ['', 'Husband', 'Wife', 'Son', 'Daughter', 'Father', 'Mother', 'Brother', 'Sister', 'Half-brother', 'Half-sister', 'Grandson', 'Granddaughter', 'Grandfather', 'Grandmother', 'Other'] },
+      { k: 'living', label: 'Still living?', type: 'select', options: ['', 'Yes', 'No', 'Not sure'] },
+      { k: 'dob', label: 'Date of birth', type: 'date' },
+      { k: 'contact', label: 'Phone or address' },
+      { k: 'notes', label: 'Notes (under 18, needs care, adopted or step-family, where the certificates are)', type: 'textarea', rows: 2 },
+    ],
+  },
+  {
+    id: 'illness', title: 'If I am seriously ill', icon: '🏥',
+    intro: 'For a time when you are alive but cannot speak for yourself. This is not a legal document. In many countries these decisions need their own signed papers, so say below where yours are kept.',
+    fields: [
+      { k: 'speaker', label: 'Who should speak for me? (name and phone)' },
+      { k: 'backup', label: 'And if they cannot be reached?' },
+      { k: 'papers', label: 'Power of attorney, living will or similar: do I have one, and where is it?', type: 'textarea', rows: 2 },
+      { k: 'treatment', label: 'My wishes about treatment', type: 'textarea' },
+      { k: 'scholar', label: 'Scholar or imam to consult about difficult decisions' },
+      { k: 'care', label: 'Where and by whom I would like to be cared for', type: 'textarea', rows: 2 },
+      { k: 'comfort', label: 'What would comfort me (Qur’an, visitors, food, prayer)', type: 'textarea', rows: 2 },
+      { k: 'dependants', label: 'Who depends on me and needs looking after meanwhile?', type: 'textarea', rows: 2 },
     ],
   },
   {
@@ -86,6 +124,17 @@ const SCHEMA = [
     ],
   },
   {
+    id: 'held', title: 'Held for others', icon: '📦', repeat: true, itemName: 'item',
+    intro: 'Things in your care that belong to someone else: money, jewellery, documents, keys, borrowed items, masjid or charity funds. They are not part of your estate and should go back to their owners.',
+    fields: [
+      { k: 'what', label: 'What is it?' },
+      { k: 'owner', label: 'Who does it belong to?' },
+      { k: 'contact', label: 'Their contact details' },
+      { k: 'where', label: 'Where is it kept?' },
+      { k: 'notes', label: 'Notes (amount, proof, when to return it)', type: 'textarea', rows: 2 },
+    ],
+  },
+  {
     id: 'wasiyyah', title: 'Wasiyyah (bequests)', icon: '📜', repeat: true, itemName: 'bequest',
     intro: 'A bequest may be up to one third (1/3) of the estate after debts and funeral costs, and should not go to someone who already inherits a fixed share, unless the other heirs agree. The rest is divided by Islamic inheritance (fara’id).',
     fields: [
@@ -107,6 +156,19 @@ const SCHEMA = [
       { k: 'value', label: 'Approximate value' },
       { k: 'documents', label: 'Where the documents are' },
       { k: 'notes', label: 'Notes (joint owner, beneficiary nominated, etc.)', type: 'textarea', rows: 2 },
+    ],
+  },
+  {
+    id: 'work', title: 'Workplace', icon: '💼', repeat: true, itemName: 'workplace',
+    intro: 'Your employer, or your own business. Families often miss money owed by an employer, such as unpaid wages, a pension or a death-in-service payment.',
+    fields: [
+      { k: 'employer', label: 'Employer or business name' },
+      { k: 'role', label: 'My job or role' },
+      { k: 'contact', label: 'Who to tell (manager or HR: name, phone, email)' },
+      { k: 'reference', label: 'Employee or payroll number' },
+      { k: 'benefits', label: 'Money or benefits to ask about (wages, pension, death in service, insurance)', type: 'textarea', rows: 2 },
+      { k: 'returns', label: 'Things to give back (laptop, phone, keys, pass, car)', type: 'textarea', rows: 2 },
+      { k: 'handover', label: 'If it is my business: who takes over, and what must be done first', type: 'textarea' },
     ],
   },
   {
@@ -178,6 +240,10 @@ function emptyData() {
   return d;
 }
 
+function unknownSections(data) {
+  return Object.keys(data).filter(k => k !== 'contactsFile' && k !== '__proto__' && !SCHEMA.some(s => s.id === k));
+}
+
 function normaliseData(raw) {
   const d = emptyData();
   if (!raw || typeof raw !== 'object') return d;
@@ -186,6 +252,8 @@ function normaliseData(raw) {
     if (s.repeat) d[s.id] = Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [];
     else d[s.id] = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   }
+  // Sections added by a newer version of the app: this one cannot show them, but must never lose them.
+  for (const k of unknownSections(raw)) d[k] = raw[k];
   // Optional: a contacts file (vCard) kept inside the document.
   const cf = raw.contactsFile;
   if (cf && typeof cf === 'object' && typeof cf.vcf === 'string' && cf.vcf.length) {
@@ -226,7 +294,7 @@ const $ = id => document.getElementById(id);
  * Browser draft (auto-save)
  *
  * Every change is kept in this browser's localStorage, on this device only.
- * It is never sent anywhere. It stays until the user wipes it or clears
+ * It is never sent anywhere. It stays until the user clears it or clears
  * their browser data.
  * ------------------------------------------------------------------ */
 
@@ -240,7 +308,7 @@ function storage() {
 function saveDraftNow() {
   clearTimeout(draftTimer);
   draftTimer = null;
-  if (!state.data) return;
+  if (!state.data || EMBEDDED) return; // inside a saved file nothing is left in the browser
   try {
     const store = storage();
     if (!store) throw new Error('storage unavailable');
@@ -323,7 +391,7 @@ function renderResume() {
     ),
     h('div', { class: 'resume-actions' },
       h('button', { type: 'button', class: 'btn primary', onclick: () => { restoreDraft(d); showEditor(); } }, 'Continue'),
-      h('button', { type: 'button', class: 'btn danger', onclick: openWipeDialog }, 'Wipe from this browser'),
+      h('button', { type: 'button', class: 'btn danger', onclick: openWipeDialog }, 'Clear this draft'),
     ),
   );
   box.hidden = false;
@@ -341,6 +409,7 @@ function showHome() {
 }
 
 function showEditor() {
+  $('reader-view').hidden = true;
   state.help = null;
   $('home').hidden = true;
   $('editor').hidden = false;
@@ -390,8 +459,9 @@ const HELP_PAGES = [
   { id: 'how', icon: '📖', title: 'How it works' },
   { id: 'devices', icon: '📱', title: 'What do I need?' },
   { id: 'privacy', icon: '🔒', title: 'Your privacy' },
+  { id: 'sources', icon: '📗', title: 'Qur’an and hadith' },
   { id: 'share', icon: '💚', title: 'Share Amanah' },
-];
+].filter(p => !EMBEDDED || p.id === 'tips' || p.id === 'sources' || (p.id === 'share' && siteUrl()));
 
 function openHelp(id) {
   state.help = id;
@@ -907,9 +977,9 @@ function isEncrypted(file) { return file.encrypted !== false; }
 /* ------------------------------------------------------------------ *
  * Self-opening file (.amanah.html)
  *
- * The saved file is a small static web page (no JavaScript, so it also
- * works in phone previews). For protected files it has an "Open in Amanah"
- * button whose link carries the encrypted file after the "#". Browsers never
+ * The saved file is a web page holding the data and a copy of this app. For
+ * protected files saved from the public site it also has an "Open in Amanah"
+ * button, for phones that only show a preview. Its link carries the encrypted file after the "#". Browsers never
  * send the part after "#" to the server, and the site removes it on arrival.
  * ------------------------------------------------------------------ */
 
@@ -917,6 +987,7 @@ const LINK_PREFIX = '#open=';
 const MAX_LINK_LENGTH = 1_500_000; // stay under Chrome's ~2 MB URL limit
 
 function siteUrl() {
+  if (EMBEDDED) return document.querySelector('meta[name="amanah-site"]')?.content || '';
   return location.origin + location.pathname;
 }
 
@@ -924,297 +995,181 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-/** Short labels the built-in reader needs to display the data (no functions, just text). */
-function readerSchema() {
-  return {
-    firstSteps: FIRST_STEPS,
-    sections: SCHEMA.map(s => ({
-      id: s.id, title: s.id === 'other' ? 'Other information' : s.title, icon: s.icon, repeat: !!s.repeat,
-      fields: s.fields.map(f => ({ k: f.k, label: f.label })),
-    })),
-  };
-}
-
 async function sha256Base64(text) {
   const digest = await crypto.subtle.digest('SHA-256', enc.encode(text));
   return toB64(new Uint8Array(digest));
 }
 
-/**
- * The built-in reader. This function is copied, as source code, into every saved
- * .amanah.html file, so it must be completely self-contained: it may only use
- * browser built-ins and the two JSON blocks in the page. It never touches the
- * network (the file's Content-Security-Policy forbids it anyway).
- */
-function amanahReader() {
-  'use strict';
-  var $ = function (id) { return document.getElementById(id); };
-  var el = function (tag, cls, text) {
-    var n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text != null) n.textContent = String(text);
-    return n;
-  };
-  var has = function (v) { return v != null && String(v).trim() !== ''; };
-
-  var file, schema;
-  try {
-    file = JSON.parse($('amanah-data').textContent);
-    schema = JSON.parse($('amanah-schema').textContent);
-  } catch (e) { return; }
-
-  var protectedFile = file.encrypted !== false;
-  var card = $('reader');
-  card.hidden = false;
-  var openLink = document.querySelector('a.open');
-  if (openLink) openLink.classList.add('secondary'); // "Read it here" is now the main action
-
-  if (protectedFile && !(window.crypto && crypto.subtle)) {
-    $('reader-form').hidden = true;
-    $('reader-msg').textContent = 'This browser cannot unlock the file here. Please use the “Open in Amanah” button or the steps below.';
-    return;
-  }
-  if (!protectedFile) {
-    $('reader-pass').hidden = true;
-    $('reader-go').textContent = 'Show everything';
-  }
-
-  function b64(s) {
-    var bin = atob(s), out = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-
-  async function unlock(pass) {
-    var te = new TextEncoder();
-    var base = await crypto.subtle.importKey('raw', te.encode(pass.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
-    var key = await crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: b64(file.kdf.salt), iterations: file.kdf.iterations, hash: file.kdf.hash || 'SHA-256' },
-      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-    var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(file.cipher.iv) }, key, b64(file.data));
-    return JSON.parse(new TextDecoder().decode(pt));
-  }
-
-  function dl(fields, obj) {
-    var list = el('dl');
-    fields.forEach(function (f) {
-      if (!has(obj[f.k])) return;
-      list.append(el('dt', null, f.label), el('dd', null, obj[f.k]));
-    });
-    return list.children.length ? list : null;
-  }
-
-  function render(payload) {
-    var data = payload.data || {}, savedAt = payload.savedAt;
-    var view = $('reader-view');
-    view.replaceChildren();
-    var me = (data && data.me) || {};
-    var bar = el('div', 'toolbar');
-    var printBtn = el('button', 'btn', 'Print / save as PDF');
-    printBtn.type = 'button';
-    printBtn.addEventListener('click', function () { window.print(); });
-    var lockBtn = el('button', 'btn ghost', 'Close');
-    lockBtn.type = 'button';
-    lockBtn.addEventListener('click', function () {
-      view.replaceChildren(); view.hidden = true;
-      document.body.classList.remove('reading');
-      $('reader-pass').value = '';
-    });
-    bar.append(printBtn, lockBtn);
-    view.append(bar, el('h1', null, 'Final wishes of ' + (me.fullName || '—')));
-    if (savedAt) view.append(el('p', 'muted', 'Last saved ' + new Date(savedAt).toLocaleString()));
-    var earlier = Array.isArray(payload.history) ? payload.history.length : 0;
-    if (earlier) view.append(el('p', 'muted', 'This is the latest version. ' + (earlier === 1 ? '1 earlier version is' : earlier + ' earlier versions are') + ' also kept in this file. To see earlier versions, open the file on the Amanah website.'));
-
-    view.append(el('h2', null, 'First steps for the family'));
-    var ol = el('ol');
-    schema.firstSteps.forEach(function (s) { ol.append(el('li', null, s)); });
-    view.append(ol);
-
-    schema.sections.forEach(function (s) {
-      var v = data[s.id];
-      if (s.repeat) {
-        if (!Array.isArray(v)) return;
-        var items = v.filter(function (it) { return it && s.fields.some(function (f) { return has(it[f.k]); }); });
-        if (!items.length) return;
-        view.append(el('h2', null, s.icon + ' ' + s.title));
-        items.forEach(function (it) {
-          var box = el('div', 'item');
-          if (s.id === 'other') {
-            if (has(it.title)) box.append(el('h3', null, it.title));
-            if (has(it.value)) box.append(el('p', 'text', it.value));
-          } else {
-            var list = dl(s.fields, it);
-            if (list) box.append(list);
-          }
-          view.append(box);
-        });
-      } else if (v && typeof v === 'object') {
-        var list = dl(s.fields, v);
-        if (!list) return;
-        view.append(el('h2', null, s.icon + ' ' + s.title), list);
-      }
-    });
-
-    var cf = data.contactsFile;
-    if (cf && typeof cf.vcf === 'string' && cf.vcf) {
-      view.append(el('h2', null, '📇 Contacts file'));
-      view.append(el('p', null, (cf.count || '') + ' contacts are kept in this file. Download them to add everyone to a phone.'));
-      var dlBtn = el('button', 'btn', 'Download contacts (.vcf)');
-      dlBtn.type = 'button';
-      dlBtn.addEventListener('click', function () {
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([cf.vcf], { type: 'text/vcard' }));
-        a.download = String(cf.fileName || 'contacts.vcf').replace(/\.(vcf|vcard)$/i, '') + '.vcf';
-        document.body.append(a); a.click(); a.remove();
-      });
-      view.append(dlBtn);
-    }
-    view.append(el('p', 'muted', 'This document records personal wishes. It is not in itself a legally valid will.'));
-    view.hidden = false;
-    document.body.classList.add('reading');
-    window.scrollTo(0, 0);
-  }
-
-  $('reader-form').addEventListener('submit', async function (e) {
-    e.preventDefault();
-    var msg = $('reader-msg'), btn = $('reader-go');
-    msg.textContent = '';
-    if (!protectedFile) { render(file); return; }
-    var pass = $('reader-pass').value;
-    if (!pass) { msg.textContent = 'Please type the passphrase.'; return; }
-    btn.disabled = true; btn.textContent = 'Unlocking…';
-    try {
-      render(await unlock(pass));
-    } catch (err) {
-      msg.textContent = 'That passphrase is not correct.';
-    } finally {
-      btn.disabled = false; btn.textContent = protectedFile ? 'Read' : 'Show everything';
-    }
-  });
+/** The address to print in saved files, or '' while the site only runs on this computer. */
+function publicSite() {
+  return siteUrl().startsWith('https://') ? siteUrl() : '';
 }
 
+function appStyles() {
+  const own = $('amanah-style');
+  if (own) return own.textContent;
+  return [...document.styleSheets].filter(s => s.ownerNode?.getAttribute('href') === 'styles.css')
+    .flatMap(s => [...s.cssRules].map(r => r.cssText)).join('\n');
+}
+
+/**
+ * A saved file: the data, plus this whole app, so it can be read, edited and
+ * saved without the website. If scripts don't run (many phone previews), the
+ * plain part of the page is shown instead.
+ */
 async function buildAmanahHtml(file) {
-  const site = siteUrl();
+  const site = publicSite();
   const json = JSON.stringify(file);
   const protectedFile = isEncrypted(file);
-  const link = protectedFile ? site + LINK_PREFIX + toB64Url(json) : null;
+  const link = protectedFile && site ? site + LINK_PREFIX + toB64Url(json) : null;
   const canLink = link && link.length <= MAX_LINK_LENGTH;
-  const saved = new Date().toLocaleString();
   // Safe inside <script type="application/json">: "<" can never close the tag.
   const dataBlock = json.replace(/</g, '\\u003c');
-  const schemaBlock = JSON.stringify(readerSchema()).replace(/</g, '\\u003c');
-  // Browsers turn \r\n into \n inside <script> before checking the CSP hash, so normalise first.
-  const readerJs = ('(' + amanahReader.toString() + ')();').replace(/\r\n?/g, '\n');
-  const readerHash = await sha256Base64(readerJs);
+  // "<\/script" means the same in JavaScript but cannot end the tag early. Browsers turn
+  // \r\n into \n inside a script before checking the CSP hash, so normalise that first.
+  const code = (amanahApp.toString() + '\namanahApp();').replace(/\r\n?/g, '\n').replace(/<\/script/gi, '<\\/script');
+  const codeHash = await sha256Base64(code);
+  // Without a passphrase anyone can read the file anyway, so show it even where scripts don't run.
+  const plainView = protectedFile ? '' : h('div', { class: 'how version-view' }, readerParts(normaliseData(file.data), file.savedAt)).outerHTML;
 
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${readerHash}'; img-src blob: data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${codeHash}'; img-src blob: data:; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="generator" content="Amanah">
+<meta name="amanah-site" content="${escapeHtml(site)}">
 <title>Amanah file</title>
-<style>
-  :root { --bg:#f6f4ef; --card:#fff; --text:#1f2a2a; --muted:#5f6b6a; --accent:#1f6f5c; --ink:#fff; --soft:#e3f0ec; --warn:#fff4e0; --warn-ink:#7a4b00; --border:#e2ddd2; --danger:#b4412f; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#121615; --card:#1a201f; --text:#e7ecea; --muted:#9aa7a4; --accent:#4fb596; --ink:#0b1311; --soft:#1d2f2a; --warn:#3a2e17; --warn-ink:#f3cf8e; --border:#2d3634; --danger:#e8806e; } }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
-  main { max-width:620px; margin:0 auto; padding:2rem 1.25rem 3rem; }
-  .brand { display:flex; align-items:center; gap:.6rem; font-weight:700; font-size:1.1rem; margin-bottom:1.5rem; }
-  .logo { width:38px; height:38px; display:grid; place-items:center; border-radius:10px; background:var(--accent); color:var(--ink); font-size:1.3rem; }
-  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:1.4rem; margin-bottom:1rem; }
-  h1 { font-size:1.5rem; margin:0 0 .5rem; line-height:1.25; }
-  h2 { font-size:1.1rem; margin:1.4rem 0 .4rem; }
-  .card h2 { margin-top:0; }
-  h3 { font-size:1rem; margin:0 0 .3rem; }
-  p { margin:.5rem 0; }
-  .muted { color:var(--muted); font-size:.92rem; }
-  .open { display:block; text-align:center; background:var(--accent); color:var(--ink); text-decoration:none; font-weight:700; font-size:1.1rem; padding:1rem; border-radius:12px; margin:1rem 0 .6rem; }
-  .open.secondary { background:transparent; color:var(--accent); border:2px solid var(--accent); padding:.8rem; font-size:1rem; }
-  .warn { background:var(--warn); color:var(--warn-ink); border-radius:10px; padding:.8rem 1rem; font-size:.92rem; }
-  ol { padding-left:1.3rem; margin:.5rem 0 0; }
-  li { margin:.35rem 0; }
-  a.site { color:var(--accent); word-break:break-all; }
-  .btn { font:inherit; font-weight:600; border:1px solid var(--border); background:var(--card); color:var(--text); border-radius:10px; padding:.65rem 1.1rem; cursor:pointer; }
-  .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--ink); }
-  .btn.ghost { background:transparent; }
-  .btn:disabled { opacity:.6; }
-  .pass-row { display:flex; gap:.5rem; margin:.8rem 0 .4rem; flex-wrap:wrap; }
-  .pass-row input { flex:1; min-width:180px; font:inherit; padding:.65rem .8rem; border:1px solid var(--border); border-radius:10px; background:var(--bg); color:var(--text); }
-  .error { color:var(--danger); min-height:1.2em; margin:.3rem 0 0; font-size:.92rem; }
-  .toolbar { display:flex; gap:.5rem; justify-content:flex-end; margin-bottom:1rem; }
-  #reader-view { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:1.4rem; }
-  dl { display:grid; grid-template-columns:minmax(0,38%) minmax(0,1fr); gap:.3rem 1rem; margin:.3rem 0; }
-  dt { font-weight:600; }
-  dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
-  .item { border:1px solid var(--border); border-radius:10px; padding:.7rem .9rem; margin:.5rem 0; }
-  .text { white-space:pre-wrap; margin:0; }
-  body.reading .intro { display:none; }
-  @media (max-width:520px) { dl { grid-template-columns:1fr; } dd { margin-bottom:.4rem; } }
-  @media print {
-    body { background:#fff; color:#000; }
-    .intro, .toolbar, .brand { display:none !important; }
-    #reader-view { border:0; padding:0; }
-    .btn { display:none; }
-  }
-</style>
+<style id="amanah-style">${appStyles()}</style>
 </head>
-<body>
-<main>
-  <div class="brand"><span class="logo">☾</span> Amanah</div>
-  <div class="intro">
-    <div class="card">
-      <h1>This is an Amanah file</h1>
-      <p>It holds someone’s final wishes: who to inform, janazah wishes, debts, wasiyyah and where things are.</p>
-      ${protectedFile
-        ? `<p class="muted">🔒 It is protected with a passphrase. Ask the person who gave you this file for it. It should never be sent in the same chat as this file.</p>`
-        : `<p class="warn">⚠️ This file is <strong>not</strong> protected with a passphrase.</p>`}
-    </div>
-
-    <div class="card" id="reader" hidden>
-      <h2>Read it here</h2>
-      <p class="muted">${protectedFile ? 'Type the passphrase to read everything on this device.' : 'Show everything in this file.'} Nothing is sent anywhere, and this works without internet.</p>
-      <form id="reader-form" autocomplete="off">
-        <div class="pass-row" id="reader-pass-row">
-          <input type="password" id="reader-pass" placeholder="Passphrase" aria-label="Passphrase">
-          <button class="btn primary" id="reader-go" type="submit">Read</button>
-        </div>
-      </form>
-      <p class="error" id="reader-msg" role="alert"></p>
-    </div>
-
-    ${canLink
-      ? `<div class="card">
-      <h2>Open in the Amanah website</h2>
-      <p class="muted">To make changes, or if “Read it here” doesn’t appear on your phone.</p>
-      <a class="open" href="${escapeHtml(link)}">Open in Amanah</a>
-      <p class="muted">You will be asked for the passphrase. Nothing is uploaded: the file travels inside the link and stays in your browser.</p>
-    </div>`
-      : ''}
-
-    <div class="card">
-      <h2>${canLink ? 'Nothing working?' : 'Open it on the Amanah website'}</h2>
-      <ol>
-        <li>Save this file to your phone or computer. In WhatsApp, tap the file, then “Save to Files” (iPhone) or download it (Android).</li>
-        <li>Go to <a class="site" href="${escapeHtml(site)}">${escapeHtml(site)}</a></li>
-        <li>Tap <strong>“Open my file”</strong> and choose this file.</li>
-      </ol>
-    </div>
-    <p class="muted">Saved ${escapeHtml(saved)}. Keep the newest copy and delete older ones.</p>
+<body class="amanah-file">
+<main class="home file-intro" id="file-intro">
+  <div class="brand"><span class="logo" aria-hidden="true">☾</span> <span class="brand-name">Amanah</span></div>
+  <section class="how">
+    <h1>This is an Amanah file</h1>
+    <p>It holds someone’s final wishes: who to inform, janazah wishes, debts, wasiyyah and where things are.</p>
+    ${protectedFile
+      ? '<p class="muted">🔒 It is protected with a passphrase. Ask the person who gave you this file for it. It should never be sent in the same chat as this file.</p>'
+      : '<p class="muted">⚠️ This file is <strong>not</strong> protected with a passphrase. Keep it somewhere safe.</p>'}
+  </section>
+  <section class="how" id="reader-card" hidden>
+    <h2>Open it here</h2>
+    <p class="muted">Type the passphrase to read, change or print it. Nothing is sent anywhere, and this works without internet.</p>
+    <form id="reader-form" autocomplete="off">
+      <div class="share-row">
+        <input type="password" id="reader-pass" placeholder="Passphrase" aria-label="Passphrase">
+        <button class="btn primary" id="reader-go" type="submit">Open</button>
+      </div>
+    </form>
+    <p class="error" id="reader-msg" role="alert"></p>
+  </section>
+  <div id="file-plain">
+    ${plainView}
+    <section class="how">
+      <h2>${protectedFile ? 'Nowhere to type the passphrase?' : 'Want to change or print it?'}</h2>
+      <p>You are probably looking at a preview, which phones often show instead of opening the file fully.</p>
+      ${canLink ? `<p><a class="btn primary big" href="${escapeHtml(link)}">Open in Amanah</a></p>
+      <p class="muted">This opens the Amanah website. Your file is not uploaded: it travels inside the link and stays in your browser.</p>` : ''}
+      <ul class="notes">
+        <li><strong>On a computer:</strong> save this file, then double-click it. It opens in your browser and needs no internet.</li>
+        ${site ? `<li><strong>On a phone:</strong> save this file, go to <a href="${escapeHtml(site)}">${escapeHtml(site)}</a>, tap “Open my file to edit” and choose it.</li>` : ''}
+      </ul>
+    </section>
   </div>
-
-  <div id="reader-view" hidden></div>
+  <p class="muted">Saved ${escapeHtml(new Date().toLocaleString())}. Keep the newest copy and delete older ones.</p>
 </main>
+${APP_MARKUP}
 <script type="application/json" id="amanah-data">${dataBlock}</script>
-<script type="application/json" id="amanah-schema">${schemaBlock}</script>
-<script>${readerJs}</script>
+<script>${code}</script>
 </body>
 </html>
 `;
+}
+
+/* ------------------------------------------------------------------ *
+ * Running inside a saved file
+ *
+ * Opens to a reading view; "Edit" switches to the normal editor. Nothing is
+ * kept in the browser here: changes live in memory until they are saved.
+ * ------------------------------------------------------------------ */
+
+let embeddedFile = null; // the newest saved contents of this file
+
+function startFromFile() {
+  try { embeddedFile = JSON.parse(EMBEDDED.textContent); } catch { return; }
+  window.addEventListener('beforeunload', e => { if (state.data && state.dirty) e.preventDefault(); });
+  $('btn-close').textContent = 'Reading view';
+  $('btn-close').title = 'Back to the reading view. Your changes are kept.';
+  if (!isEncrypted(embeddedFile)) { $('file-plain').hidden = true; loadPayload(embeddedFile, null); return; }
+  if (!window.crypto?.subtle) return; // leaves the plain instructions showing
+  $('file-plain').hidden = true;
+  $('reader-card').hidden = false;
+  $('reader-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const pass = $('reader-pass').value, btn = $('reader-go');
+    $('reader-msg').textContent = pass ? '' : 'Please type the passphrase.';
+    if (!pass) return;
+    btn.disabled = true; btn.textContent = 'Unlocking…';
+    try {
+      loadPayload(await decryptFile(embeddedFile, pass), pass);
+      $('reader-pass').value = '';
+    } catch (ex) {
+      $('reader-msg').textContent = ex.message === 'passphrase' ? 'That passphrase is not correct.' : 'This file could not be read.';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Open';
+    }
+  });
+}
+
+function readerParts(d, savedAt) {
+  return [
+    h('h1', {}, 'Final wishes of ' + (d.me.fullName || '—')),
+    savedAt ? h('p', { class: 'muted' }, 'Last saved ' + new Date(savedAt).toLocaleString()) : null,
+    h('h2', {}, 'First steps for the family'),
+    h('ol', {}, FIRST_STEPS.map(s => h('li', {}, s))),
+    ...documentParts(d),
+    h('p', { class: 'muted' }, 'This document records personal wishes. It is not in itself a legally valid will.'),
+  ];
+}
+
+function showReader() {
+  document.body.classList.add('app-open');
+  $('file-intro').hidden = $('home').hidden = $('editor').hidden = $('actions').hidden = true;
+  const button = (label, onclick, cls = '') => h('button', { type: 'button', class: 'btn ' + cls, onclick }, label);
+  const cf = state.data.contactsFile;
+  const earlier = historyForSave().length;
+  $('reader-view').replaceChildren(
+    h('div', { class: 'reader-bar' },
+      button('✏️ Edit', showEditor, state.dirty ? '' : 'primary'),
+      button('🖨️ Print / PDF', openPrintDialog),
+      cf ? button('📇 Download contacts', downloadKeptContacts) : null,
+      state.dirty ? button('Save file', openSaveDialog, 'primary') : null,
+      isEncrypted(embeddedFile) ? button('Lock', lockFile, 'ghost') : null),
+    state.dirty ? h('p', { class: 'check warn' }, 'You have changes that are not saved to the file yet.') : '',
+    h('div', { class: 'how version-view' }, readerParts(state.data, state.saved?.savedAt)),
+    earlier ? h('p', { class: 'muted' }, `This is the latest version. To see ${earlier === 1 ? 'the earlier version' : `the ${earlier} earlier versions`}, choose Edit, then History.`) : '',
+  );
+  $('reader-view').hidden = false;
+  window.scrollTo(0, 0);
+}
+
+/** Forget everything that was unlocked and ask for the passphrase again. */
+function lockFile() {
+  if (state.dirty && !confirm('Your changes are not saved to the file yet. They will be lost. Continue?')) return;
+  state.data = null;
+  state.dirty = false;
+  setHistory(null, []);
+  setProtection(null, null);
+  setFile(null);
+  $('reader-view').replaceChildren();
+  $('panel').replaceChildren();
+  $('print-view').replaceChildren();
+  $('reader-view').hidden = true;
+  document.body.classList.remove('app-open');
+  $('file-intro').hidden = false;
+  $('reader-pass').focus();
 }
 
 /** Opened via the "Open in Amanah" button: https://site/#open=<encrypted file>. */
@@ -1532,6 +1487,8 @@ function openSaveDialog() {
   $('btn-save-copy').hidden = !state.fileHandle;
   $('save-intro').textContent = state.fileHandle
     ? `This updates “${state.fileHandle.name}”. To leave it as it is, save as a new file instead.`
+    : EMBEDDED && canUpdateFiles()
+      ? 'Next, choose where to save. Pick this same file to replace it, or a new name to make a copy.'
     : 'You will get one .amanah.html file. It opens in any browser. Keep it in Google Drive, Dropbox, on a USB stick, or send it on WhatsApp.';
   setSaveBusy(null);
   const earlier = historyForSave().length;
@@ -1600,11 +1557,19 @@ function downloadHtml(html) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+/** Inside a saved file, the first save suggests that file's own name so it can be replaced. */
+function ownFileName(copy) {
+  if (!EMBEDDED || copy) return '';
+  let name = '';
+  try { name = decodeURIComponent(location.pathname.split('/').pop()); } catch { /* use the default */ }
+  return /\.html?$/i.test(name) ? name : '';
+}
+
 /** Ask where to save. Returns null if the user cancels, or 'download' if the browser refuses to ask. */
 async function pickSaveTarget(copy) {
   try {
     return await window.showSaveFilePicker({
-      suggestedName: saveName() + (copy ? '-copy' : '') + '.amanah.html',
+      suggestedName: ownFileName(copy) || saveName() + (copy ? '-copy' : '') + '.amanah.html',
       types: [{ description: 'Amanah file', accept: { 'text/html': ['.html'] } }],
     });
   } catch (ex) {
@@ -1665,7 +1630,8 @@ async function doSave(e, copy = false) {
     const payload = { savedAt, data: state.data };
     const withHistory = $('save-history').checked;
     if (history.length && withHistory) payload.history = history;
-    const html = await buildAmanahHtml(encrypt ? await encryptData(payload, passphrase) : plainFile(payload));
+    const file = encrypt ? await encryptData(payload, passphrase) : plainFile(payload);
+    const html = await buildAmanahHtml(file);
 
     let target = 'download';
     if (state.fileHandle && !copy) {
@@ -1685,6 +1651,7 @@ async function doSave(e, copy = false) {
 
     if (!copy) {
       state.dirty = false;
+      if (EMBEDDED) embeddedFile = file;
       setHistory({ savedAt, data: state.data }, history);
       if (encrypt) setProtection('encrypt', passphrase);
       else if (updated || !state.passphrase) setProtection('plain', null);
@@ -1692,6 +1659,7 @@ async function doSave(e, copy = false) {
       if (target !== 'download') setFile(target, await hashOfFile(target));
       saveDraftNow();
       if (!$('editor').hidden) renderNav();
+      if (!$('reader-view').hidden) showReader();
     }
     const wipeAfter = state.wipeAfterSave;
     $('dlg-save').close();
@@ -1817,6 +1785,7 @@ function loadPayload(payload, passphrase, source) {
   state.current = 'me';
   state.dirty = false;
   saveDraftNow();
+  if (EMBEDDED) { showReader(); return; }
   showEditor();
   if (payload.savedAt) toast('Opened. Last saved ' + new Date(payload.savedAt).toLocaleString() + '.');
 }
@@ -2098,6 +2067,9 @@ function documentParts(d, qr = false) {
       parts.push(h('dl', {}, fields.map(f => [h('dt', {}, f.label), h('dd', {}, v[f.k])])));
     }
   }
+  if (unknownSections(d).length) {
+    parts.push(h('p', {}, '⚠️ This file also has information added by a newer version of Amanah, which cannot be shown here. It is kept safe when you save. Open the newest version of Amanah to see it.'));
+  }
   return parts;
 }
 
@@ -2222,6 +2194,7 @@ function toast(msg) {
 
 /** Back to the home page. The draft stays in this browser. */
 function closeDocument() {
+  if (EMBEDDED) { showReader(); return; }
   saveDraftNow();
   state.data = null;
   state.dirty = false;
@@ -2234,7 +2207,7 @@ function closeDocument() {
 }
 
 function openWipeDialog() {
-  // Make sure the latest draft is loaded so "Save file, then wipe" has data to save.
+  // Make sure the latest draft is loaded so "Save file, then clear" has data to save.
   if (!state.data) {
     const d = loadDraft();
     if (d) restoreDraft(d);
@@ -2242,9 +2215,12 @@ function openWipeDialog() {
     saveDraftNow();
   }
   const dirty = state.dirty;
-  $('wipe-status').textContent = dirty
-    ? 'Some of your changes are NOT saved to a file yet. If you wipe now, they will be gone for good.'
-    : 'Everything is already saved in a file, so wiping is safe as long as you still have that file.';
+  const empty = !state.data || !SCHEMA.some(sectionCount);
+  $('wipe-status').textContent = !dirty
+    ? (empty ? 'This draft is empty.' : 'Everything in this draft is also in your saved file, so it is safe to clear as long as you still have that file.')
+    : state.protect
+      ? 'Your latest changes are NOT in your saved file yet. If you clear the draft now, those changes will be gone for good.'
+      : 'This draft is NOT saved to a file yet, so it may be your only copy. If you clear it now, it will be gone for good.';
   $('wipe-status').parentElement.className = 'check ' + (dirty ? 'warn' : 'ok');
   $('dlg-wipe').showModal();
 }
@@ -2260,7 +2236,7 @@ function doWipe() {
   $('panel').replaceChildren();
   $('print-view').replaceChildren();
   showHome();
-  toast('Wiped. Nothing is left in this browser.');
+  toast('Draft cleared from this browser. Your saved files are not affected.');
 }
 
 /* ------------------------------------------------------------------ *
@@ -2293,6 +2269,7 @@ window.addEventListener('dragleave', e => {
 window.addEventListener('drop', async e => {
   e.preventDefault();
   document.body.classList.remove('dropping');
+  if (EMBEDDED) return; // this page is for its own file only
   const f = e.dataTransfer.files[0];
   if (!f) return;
   // The handle must be requested before the drop event ends.
@@ -2386,15 +2363,20 @@ $('btn-generate').addEventListener('click', () => {
 });
 
 wireShare($('home'));
-renderResume();
-
-if (!window.crypto?.subtle) {
+if (EMBEDDED) {
+  startFromFile();
+} else if (!window.crypto?.subtle) {
   document.querySelector('.assurance').textContent =
     '⚠️ This browser cannot encrypt securely. Please open this page over https:// in an up-to-date browser.';
   $('btn-new').disabled = $('btn-open').disabled = $('btn-open-top').disabled = true;
 } else {
+  renderResume();
   handleOpenLink();
   window.addEventListener('hashchange', handleOpenLink);
 }
+
+}
+
+amanahApp();
 
 // Source code: https://github.com/usmanthedeveloper/amanah-wasiyyah
