@@ -226,6 +226,7 @@ dialog.wide-dialog { width: min(560px, calc(100vw - 2rem)); }
 .keep-options { margin: .6rem 0 0 1.8rem; display: grid; gap: .35rem; font-size: .95rem; }
 .keep-options-group { display: grid; gap: .35rem; }
 .keep-options label { display: flex; gap: .5rem; align-items: flex-start; cursor: pointer; }
+.own-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .35rem .75rem; }
 .keep-options p { margin: .2rem 0 0; font-size: .85rem; }
 .kept-file {
   display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap;
@@ -394,7 +395,7 @@ dialog .check { margin: .5rem 0 0; }
   .topbar { padding: .6rem 1rem; }
   .actions { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
   .actions .btn { padding: .55rem .5rem; font-size: .9rem; }
-  .editor { grid-template-columns: 1fr; }
+  .editor { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } /* spare height goes below, not into the menu row */
   .sidebar {
     position: sticky; top: 0; z-index: 5; max-height: none;
     padding: .5rem 1rem; background: var(--bg); border-bottom: 1px solid var(--border);
@@ -443,5 +444,9 @@ dialog .check { margin: .5rem 0 0; }
   #print-view .pv-contacts th { text-align: left; border-bottom: 1px solid #999; padding: .15rem .4rem .15rem 0; }
   #print-view .pv-contacts td { border-bottom: 1px solid #ddd; padding: .15rem .4rem .15rem 0; vertical-align: top; overflow-wrap: anywhere; }
   #print-view .pv-contacts tr { break-inside: avoid; }
-  @page { margin: 18mm; }
+  /* Page numbers. Browsers that cannot do this ignore it and print without them. */
+  @page {
+    margin: 18mm;
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 9pt Georgia, "Times New Roman", serif; color: #555; }
+  }
 }

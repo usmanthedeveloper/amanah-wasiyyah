@@ -498,6 +498,19 @@
           <label><input type="checkbox" id="sheet-only"> Print contacts only (leave out my wishes, debts and everything else)</label>
         </div>
       </div>
+      <div class="keep-file" id="print-own-area" hidden>
+        <label class="keep-toggle">
+          <input type="checkbox" id="print-own">
+          <span>
+            <strong>Put sections on their own pages</strong>
+            <small>Useful if you want to give someone only one part, such as your debts or a personal message. Uses more paper.</small>
+          </span>
+        </label>
+        <div class="keep-options" id="own-options" hidden>
+          <div class="own-list" id="own-list" role="group" aria-label="Sections to put on their own pages"></div>
+          <div><button class="btn small" type="button" id="own-toggle">Untick all</button></div>
+        </div>
+      </div>
       <div class="keep-file" id="print-qr-area" hidden>
         <label class="keep-toggle">
           <input type="checkbox" id="print-qr">

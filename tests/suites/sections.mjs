@@ -1,7 +1,7 @@
 // Newer sections, older files and files from a future version.
 import fs from 'node:fs';
 
-export default async ({ base, ev, g, ok, nav, save, open }) => {
+export default async ({ base, cmd, ev, g, ok, nav, save, open }) => {
 
 
 
@@ -20,4 +20,9 @@ export default async ({ base, ev, g, ok, nav, save, open }) => {
  await ev(`buildPrintView()`);ok('newer file: says something cannot be shown',(await g(`S('#print-view').textContent`)).includes('newer version of Amanah'));
  await ev(`setv(fld('Nationality'),'Edit')`);await save('fut2.html');await open('fut2.html');ok('newer sections and fields survive edit, save, reopen, in history too',await g(`state.data.pets2040[0].name==='FUTUREPET'&&state.data.me.newField==='keepme'&&state.data.me.nationality==='Edit'&&state.history[0].data.pets2040[0].name==='OLDPET'`));
  await nav(base);await ev(`byText('Continue').click()`);ok('and in the browser draft',await g(`state.data.pets2040[0].name==='FUTUREPET'`));
+  // Short pages on a tall phone: the heading must sit right under the menu on every page.
+  await cmd('Emulation.setDeviceMetricsOverride', { width: 430, height: 932, deviceScaleFactor: 1, mobile: true });
+  await ev(`state.data=null;S('#btn-close').click();S('#btn-new').click()`);
+  const gaps = await g(`[...document.querySelectorAll('.nav-item')].map((_,i)=>{document.querySelectorAll('.nav-item')[i].click();window.scrollTo(0,0);return Math.round(S('#panel h1').getBoundingClientRect().top-S('#section-nav').getBoundingClientRect().bottom)})`);
+  ok('phone: no gap above the heading on any page', gaps.length === 21 && gaps.every(x => x > 0 && x < 45));
 };

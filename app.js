@@ -2038,17 +2038,21 @@ const FIRST_STEPS = [
   'Carry out the wasiyyah (up to one third), then divide the rest according to fara’id.',
 ];
 
-/** Every filled-in section, read-only, for printing. */
-function documentParts(d, qr = false) {
+/**
+ * Every filled-in section, read-only, for printing. newPage is asked once per
+ * section, in order, whether that section starts on a new page.
+ */
+function documentParts(d, qr = false, newPage = () => false) {
   const has = v => String(v ?? '').trim() !== '';
   const parts = [];
+  const heading = (s, title) => h('h2', { class: newPage(s.id) ? 'pv-new-page' : null }, title);
 
   for (const s of SCHEMA) {
     const v = d[s.id];
     if (s.repeat) {
       const items = v.filter(item => s.fields.some(f => has(item[f.k])));
       if (!items.length) continue;
-      parts.push(h('h2', {}, s.id === 'other' ? 'Other information' : s.title));
+      parts.push(heading(s, s.id === 'other' ? 'Other information' : s.title));
       if (s.id === 'other') {
         items.forEach(item => parts.push(h('div', { class: 'pv-item' },
           has(item.title) ? h('h3', {}, item.title) : null,
@@ -2063,7 +2067,7 @@ function documentParts(d, qr = false) {
     } else {
       const fields = s.fields.filter(f => has(v[f.k]));
       if (!fields.length) continue;
-      parts.push(h('h2', {}, s.title));
+      parts.push(heading(s, s.title));
       parts.push(h('dl', {}, fields.map(f => [h('dt', {}, f.label), h('dd', {}, v[f.k])])));
     }
   }
@@ -2110,6 +2114,15 @@ function contactSheet(people) {
   }));
 }
 
+/** The sections that will be printed, for choosing which get their own pages. */
+function printedSections(d) {
+  const ids = [];
+  documentParts(d, false, id => { ids.push(id); return false; });
+  return SCHEMA.filter(s => ids.includes(s.id));
+}
+
+const ownPageBoxes = () => [...$('own-list').querySelectorAll('input')];
+
 function updatePrintOptions() {
   const cf = state.data.contactsFile;
   const sheet = $('print-sheet').checked;
@@ -2118,6 +2131,9 @@ function updatePrintOptions() {
   $('sheet-scopes').hidden = !cf;
   $('print-qr-area').hidden = only || !state.data.contacts.some(c => contactQr(c));
   $('print-all-area').hidden = only || !cf;
+  $('print-own-area').hidden = only || !ownPageBoxes().length;
+  $('own-options').hidden = !$('print-own').checked;
+  $('own-toggle').textContent = ownPageBoxes().some(b => b.checked) ? 'Untick all' : 'Tick all';
   if (sheet) {
     const n = sheetPeople(sheetScope()).length, pages = Math.ceil((n + 4) / 20); // the heading takes one row of the first page
     $('sheet-size').textContent = `${n} ${n === 1 ? 'contact' : 'contacts'}, about ${pages} ${pages === 1 ? 'page' : 'pages'}.`;
@@ -2137,6 +2153,9 @@ function openPrintDialog() {
   document.querySelector(`input[name="sheet-scope"][value="${people ? 'people' : 'all'}"]`).checked = true;
   $('print-qr').checked = false;
   $('print-all').checked = false;
+  $('print-own').checked = false;
+  $('own-list').replaceChildren(...printedSections(state.data).map(s => h('label', {},
+    h('input', { type: 'checkbox', value: s.id, checked: true }), ' ' + s.title)));
   $('print-all-count').textContent = cf ? (cf.count === 1 ? 'the 1 contact' : `all ${cf.count} contacts`) : '';
   updatePrintOptions();
   $('dlg-print').showModal();
@@ -2161,16 +2180,24 @@ function buildPrintView() {
       sheet);
     return;
   }
+  // A section with its own pages starts on a new page, and so does whatever follows it.
+  const own = new Set($('print-own').checked ? ownPageBoxes().filter(b => b.checked).map(b => b.value) : []);
+  let previous = null;
+  const newPage = id => {
+    const yes = own.has(id) || own.has(previous);
+    previous = id;
+    return yes;
+  };
   const parts = [
     h('h1', {}, 'Final wishes of ' + (d.me.fullName || '—')),
     h('p', { class: 'pv-meta' }, 'Printed ' + new Date().toLocaleDateString() + ' · This copy is not encrypted. Keep it safe.'),
     h('h2', {}, 'First steps for my family'),
     h('ol', {}, FIRST_STEPS.map(s => h('li', {}, s))),
-    ...documentParts(d, $('print-qr').checked),
+    ...documentParts(d, $('print-qr').checked, newPage),
   ];
   if (d.contactsFile) {
     const all = $('print-all').checked;
-    parts.push(h('h2', {}, all ? 'All contacts' : 'Contacts file'));
+    parts.push(h('h2', { class: newPage('contactsFile') ? 'pv-new-page' : null }, all ? 'All contacts' : 'Contacts file'));
     if (all) parts.push(allContactsTable(d.contactsFile));
     parts.push(h('p', {}, `The digital Amanah file also contains a contacts file with ${d.contactsFile.count} contacts (${d.contactsFile.fileName}). Open the Amanah file on the website, go to “People to inform” and choose “Download .vcf” to add them all to a phone.`));
   }
@@ -2332,7 +2359,12 @@ $('history-back-top').addEventListener('click', showHistoryList);
 $('history-clear').addEventListener('click', clearHistory);
 $('dlg-history').addEventListener('close', () => $('history-body').replaceChildren());
 $('btn-print').addEventListener('click', openPrintDialog);
-['print-sheet', 'sheet-only'].forEach(id => $(id).addEventListener('change', updatePrintOptions));
+['print-sheet', 'sheet-only', 'print-own', 'own-list'].forEach(id => $(id).addEventListener('change', updatePrintOptions));
+$('own-toggle').addEventListener('click', () => {
+  const tick = !ownPageBoxes().some(b => b.checked);
+  ownPageBoxes().forEach(b => { b.checked = tick; });
+  updatePrintOptions();
+});
 document.querySelectorAll('input[name="sheet-scope"]').forEach(r => r.addEventListener('change', updatePrintOptions));
 $('dlg-print').addEventListener('close', () => {
   const go = $('dlg-print').returnValue === 'print';
