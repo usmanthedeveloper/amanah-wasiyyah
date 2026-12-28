@@ -27,6 +27,7 @@
       <nav class="actions" id="actions" hidden>
         <button class="btn" id="btn-open-top" type="button">Open file</button>
         <button class="btn" id="btn-print" type="button">Print / PDF</button>
+        <button class="btn" id="btn-history" type="button" title="See or restore earlier versions">History</button>
         <button class="btn primary" id="btn-save" type="button">Save file</button>
         <button class="btn ghost" id="btn-close" type="button" title="Back to the home page. Your draft stays in this browser.">Home</button>
         <button class="btn danger" id="btn-wipe" type="button" title="Remove everything from this browser">Wipe</button>
@@ -54,25 +55,144 @@
         </p>
       </section>
 
-      <section class="how">
+      <section class="how" data-help="how">
         <h2>How it works</h2>
         <ol class="steps">
           <li><strong>Fill it in.</strong> Everything happens in your browser. There are no accounts and no database. Your work is kept automatically in this browser as you type.</li>
           <li><strong>Save your file.</strong> You get one <code>.amanah.html</code> file that opens in any browser. We recommend protecting it with a passphrase: your browser then encrypts everything (AES-256) before it downloads.</li>
           <li><strong>Keep the file anywhere.</strong> Google Drive, Dropbox, OneDrive, iCloud, a USB stick, or email. If it is protected, nobody can read it without the passphrase.</li>
           <li><strong>Tell the right people.</strong> Share the file link with your executor or family. Give them the passphrase <em>separately</em>, for example in a sealed envelope or with your solicitor.</li>
-          <li><strong>Update it any time.</strong> Open the file here, make changes, and save again.</li>
+          <li><strong>Update it any time.</strong> Open the file here, make changes, and save again. Chrome and Edge on a computer can update the same file. Other browsers download a new one, so keep the newest.</li>
         </ol>
       </section>
 
-      <section class="how">
-        <h2>Please note</h2>
+      <section class="how" data-help="devices">
+        <h2>What do I need?</h2>
+        <p>Any phone or computer with an up-to-date browser. There is nothing to install. A computer is easiest for filling it in.</p>
+        <div class="devices" id="devices">
+          <div class="device">
+            <div class="device-head"><span class="device-icon" aria-hidden="true">💻</span>
+              <div><h3>Computer</h3><p class="badges"><span class="badge">Windows</span><span class="badge">Mac</span><span class="badge">Chrome</span><span class="badge">Edge</span></p></div></div>
+            <p class="device-note">Easiest for writing and updating</p>
+            <ul>
+              <li><strong>Save</strong> can update the same file each time.</li>
+              <li><strong>To read a saved file:</strong> double-click it and type the passphrase. This works without internet.</li>
+            </ul>
+          </div>
+          <div class="device">
+            <div class="device-head"><span class="device-icon" aria-hidden="true">🖥️</span>
+              <div><h3>Computer, other browsers</h3><p class="badges"><span class="badge">Safari</span><span class="badge">Firefox</span></p></div></div>
+            <p class="device-note">Works well, with one difference</p>
+            <ul>
+              <li>Each save downloads a new file, so keep the newest.</li>
+              <li><strong>To read a saved file:</strong> double-click it and type the passphrase.</li>
+            </ul>
+          </div>
+          <div class="device">
+            <div class="device-head"><span class="device-icon" aria-hidden="true">📱</span>
+              <div><h3>iPhone and iPad</h3><p class="badges"><span class="badge">Safari</span></p></div></div>
+            <p class="device-note">Use this website, not the file alone</p>
+            <ul>
+              <li><strong>To read a saved file:</strong> tap it, then tap <strong>Open in Amanah</strong> and type the passphrase.</li>
+              <li>No button, or it doesn’t work? Come to this website, tap <strong>Open my file to edit</strong> and choose the file.</li>
+              <li>You need internet to open this website.</li>
+            </ul>
+          </div>
+          <div class="device">
+            <div class="device-head"><span class="device-icon" aria-hidden="true">🤖</span>
+              <div><h3>Android phone and tablet</h3><p class="badges"><span class="badge">Chrome</span></p></div></div>
+            <p class="device-note">You can also pick people from your phone contacts</p>
+            <ul>
+              <li><strong>To read a saved file:</strong> tap it and open it with Chrome. If you see <strong>Read it here</strong>, type the passphrase.</li>
+              <li>If not, tap <strong>Open in Amanah</strong>, or choose the file on this website.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="muted small-print">🖨️ <strong>No device needed:</strong> a printed copy can be read by anyone, so keep one somewhere safe as a backup.</p>
+      </section>
+
+      <section class="how" data-help="privacy">
+        <h2>🔒 Your data belongs to you</h2>
         <ul class="notes">
-          <li><strong>If you forget your passphrase, nobody can recover a protected file, including us.</strong></li>
-          <li>This is a companion to an Islamic will, <em>not</em> a replacement for one. In most countries a will must be signed and witnessed to be legally valid.</li>
-          <li>Your draft in this browser is <em>not</em> encrypted. On a shared or work computer, save your file and then use <strong>Wipe</strong> when you are done.</li>
-          <li>A printed or PDF copy is <em>not</em> encrypted. Keep it somewhere safe.</li>
+          <li><strong>You own it.</strong> Everything you write is in your browser and in the files you save. We have no copy, so we could never read it, sell it or hand it over.</li>
+          <li><strong>Nothing you type is sent to us.</strong> There are no accounts, no database and no server storing your answers.</li>
+          <li><strong>No cookies.</strong> We don’t use any. Your draft is kept in your browser’s own storage on this device, which is never sent to us.</li>
+          <li><strong>No third parties.</strong> No adverts, analytics, social media trackers or code from other companies. The page loads only its own three files.</li>
+          <li><strong>Locked down.</strong> The page’s security rules tell your browser to block it from sending data to any other website, even if something went wrong in the code.</li>
+          <li><strong>Strong encryption.</strong> Files you protect with a passphrase use AES-256, and only the passphrase opens them. Your draft, printed copies and files saved without a passphrase are not encrypted.</li>
+          <li><strong>What a web host can see.</strong> As with any website, the company that hosts it can see that the page was visited, with basics such as IP address and country. It never sees what you write.</li>
+          <li><strong>You can leave at any time.</strong> <strong>Wipe</strong> removes everything from this browser. Your saved files open without us, even offline.</li>
+          <li><strong>You can check all of this.</strong> The code is <a href="https://github.com/usmanthedeveloper/amanah-wasiyyah" target="_blank" rel="noopener noreferrer">open for anyone to read</a>, and the bottom of this page shows how to test it yourself.</li>
         </ul>
+      </section>
+
+      <section class="how" data-help="tips">
+        <h2>Our recommendations</h2>
+        <div class="tips" id="tips-content">
+          <div class="tip tip-note">
+            <h3>⚠️ Important to know</h3>
+            <ul>
+              <li><strong>If you forget your passphrase, nobody can recover a protected file, including us.</strong></li>
+              <li>This is a companion to an Islamic will, <em>not</em> a replacement for one. In most countries a will must be signed and witnessed to be legally valid.</li>
+              <li>Your draft in this browser is <em>not</em> encrypted. On a shared or work computer, save your file and then use <strong>Wipe</strong> when you are done.</li>
+              <li>A printed or PDF copy is <em>not</em> encrypted. Keep it somewhere safe.</li>
+            </ul>
+          </div>
+          <div class="tip">
+            <h3>🗄️ Keeping it safe</h3>
+            <ul>
+              <li><strong>Keep at least two copies</strong> in different places, such as your cloud storage and a USB stick at home.</li>
+              <li><strong>Print a paper copy too.</strong> Paper still works if a device breaks or a passphrase is lost. Anyone can read it, so keep it locked away, for example with your will.</li>
+              <li><strong>Keep the passphrase apart from the file</strong>, for example in a sealed envelope or with your solicitor.</li>
+            </ul>
+          </div>
+          <div class="tip">
+            <h3>🤝 Who to share it with</h3>
+            <ul>
+              <li><strong>Tell at least two people you trust</strong>, such as your executor and a close relative, that this exists and where to find it.</li>
+              <li><strong>Make sure someone trusted can get the passphrase.</strong> You could give the file to one person and the passphrase to another.</li>
+              <li><strong>Ask them to try opening it now</strong>, while you can still help.</li>
+              <li><strong>Share only what each person needs.</strong> For someone who only has to make calls, print the contacts on their own.</li>
+            </ul>
+          </div>
+          <div class="tip">
+            <h3>✍️ What to write</h3>
+            <ul>
+              <li><strong>How much you write is up to you.</strong> Every box is optional, so leave out anything you are not comfortable with.</li>
+              <li><strong>Passwords, PINs and keys are your choice too.</strong> You can write them in full, say where to find them (“in the envelope in the safe”), or leave a hint only your family would understand.</li>
+              <li><strong>If you write them in full</strong>, protect the file with a long passphrase, and remember that anyone who finds a printed copy can read them.</li>
+              <li><strong>If you use a hint</strong>, avoid birthdays, pet names or anything a stranger could guess or look up.</li>
+              <li><strong>Think about your phone.</strong> Your family may need to unlock it to reach other accounts, so tell them where to find the PIN.</li>
+            </ul>
+          </div>
+          <div class="tip">
+            <h3>🔄 Keeping it up to date</h3>
+            <ul>
+              <li><strong>Check it once a year</strong>, for example every Ramadan, and after a marriage, birth, death, move or new debt.</li>
+              <li><strong>Shred old printed copies</strong> when you print a new one.</li>
+              <li><strong>Delete old files</strong>, including from the recycle bin, email and chats, and ask people you shared them with to do the same.</li>
+              <li><strong>Remember the version history.</strong> Things you deleted can still be read in earlier versions, unless you leave the history out when you save.</li>
+            </ul>
+          </div>
+          <div class="tip tip-avoid">
+            <h3>🚫 What not to do</h3>
+            <ul>
+              <li><strong>Don’t send the file and its passphrase together</strong>, or in the same chat or email.</li>
+              <li><strong>Don’t be the only one who knows</strong> the passphrase. If it is lost, nobody can open the file.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="how" data-help="share">
+        <h2>💚 Share Amanah with someone you love</h2>
+        <p>Most families have to search for this information at the hardest time. Help someone prepare by sending them this site.</p>
+        <div class="share-row">
+          <input type="text" id="share-link" class="share-link" readonly aria-label="Link to this site">
+          <button class="btn primary copy-link" type="button" id="btn-copy-link">Copy link</button>
+          <button class="btn share-site" type="button" id="btn-share" hidden>Share…</button>
+        </div>
+        <p class="muted small-print">This shares only the website address, never anything you have written.</p>
       </section>
     </main>
 
@@ -120,13 +240,20 @@
   <dialog id="dlg-save">
     <form method="dialog" id="form-save">
       <h2>Save file</h2>
-      <p class="muted">You will get one <strong>.amanah.html</strong> file. It opens in any browser. Keep it in Google Drive, Dropbox, on a USB stick, or send it on WhatsApp.</p>
+      <p class="muted" id="save-intro"></p>
 
       <div class="choices" role="radiogroup" aria-label="Protection">
+        <label class="choice" id="choice-same" hidden>
+          <input type="radio" name="protect" value="same">
+          <span>
+            <strong>🔒 Keep the same passphrase</strong> <span class="tag">Recommended</span>
+            <small>The one this file already uses. Nothing to type.</small>
+          </span>
+        </label>
         <label class="choice">
           <input type="radio" name="protect" value="encrypt" checked>
           <span>
-            <strong>🔒 Protect with a passphrase</strong> <span class="tag">Recommended</span>
+            <strong id="encrypt-title">🔒 Protect with a passphrase</strong> <span class="tag" id="encrypt-tag">Recommended</span>
             <small>Only someone with the passphrase can read it.</small>
           </span>
         </label>
@@ -140,6 +267,7 @@
       </div>
 
       <div id="pass-area">
+        <p class="small-print" id="pass-again" hidden>This document was protected before. Passphrases are never stored in this browser, so please type yours again, or choose a new one.</p>
         <p class="muted small-print">Your family will need this passphrase to open the file. <strong>It cannot be recovered if lost.</strong></p>
         <label class="field">
           <span>Passphrase</span>
@@ -160,9 +288,20 @@
         <p>This file will <strong>not</strong> be protected. Anyone who can see it, for example on a shared drive or in an email, can read everything in it.</p>
       </div>
 
+      <div class="keep-file" id="save-history-area" hidden>
+        <label class="keep-toggle">
+          <input type="checkbox" id="save-history" checked>
+          <span>
+            <strong>Include version history</strong> (<span id="save-history-count"></span>)
+            <small>Anyone who can open the file can also read earlier versions, including things you have since deleted. Untick to leave them out of this file.</small>
+          </span>
+        </label>
+      </div>
+
       <p class="error" id="save-error" role="alert"></p>
-      <div class="dlg-actions">
+      <div class="dlg-actions wrap">
         <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn" type="button" id="btn-save-copy" hidden>Save as a new file</button>
         <button class="btn primary" id="btn-do-save" value="save">Save file</button>
       </div>
     </form>
@@ -220,6 +359,23 @@
   </dialog>
   <input type="file" id="vcf-input" accept=".vcf,.vcard,text/vcard,text/x-vcard" multiple hidden>
 
+  <!-- Version history -->
+  <dialog id="dlg-history" class="wide-dialog" aria-labelledby="history-title">
+    <div class="dlg-top">
+      <h2 id="history-title">Version history</h2>
+      <div class="dlg-top-actions">
+        <button class="btn small" type="button" id="history-back-top" hidden>Back to list</button>
+        <button class="btn small" type="button" data-close>Close</button>
+      </div>
+    </div>
+    <div id="history-body"></div>
+    <div class="dlg-actions wrap">
+      <button class="btn danger" type="button" id="history-clear">Delete earlier versions</button>
+      <button class="btn ghost" type="button" id="history-back" hidden>Back to list</button>
+      <button class="btn" type="button" data-close>Close</button>
+    </div>
+  </dialog>
+
   <!-- Wipe dialog -->
   <dialog id="dlg-wipe">
     <form method="dialog">
@@ -241,6 +397,40 @@
       <h2>Print or save as PDF</h2>
       <p>The printed copy or PDF will <strong>not be encrypted</strong>. Anyone who finds it can read it.</p>
       <p class="muted">Keep it in a safe place, for example with your will or your solicitor. To save as PDF, choose “Save as PDF” as the printer.</p>
+      <div class="keep-file" id="print-sheet-area" hidden>
+        <label class="keep-toggle">
+          <input type="checkbox" id="print-sheet">
+          <span>
+            <strong>Add a contact sheet</strong> <span class="tag">Recommended</span>
+            <small>A small card for each person with their name, number and QR code. Your family can point a phone’s camera at a code to save that person. <span id="sheet-size"></span></small>
+          </span>
+        </label>
+        <div class="keep-options" id="sheet-options" hidden>
+          <div class="keep-options-group" id="sheet-scopes">
+            <label><input type="radio" name="sheet-scope" value="people" id="sheet-people" checked> People to inform</label>
+            <label><input type="radio" name="sheet-scope" value="all"> Everyone, including my contacts file</label>
+          </div>
+          <label><input type="checkbox" id="sheet-only"> Print contacts only (leave out my wishes, debts and everything else)</label>
+        </div>
+      </div>
+      <div class="keep-file" id="print-qr-area" hidden>
+        <label class="keep-toggle">
+          <input type="checkbox" id="print-qr">
+          <span>
+            <strong>Put QR codes next to each person’s details</strong>
+            <small>Adds them inside the “People to inform” section of your wishes. Not needed if you print the contact sheet, which already has the codes.</small>
+          </span>
+        </label>
+      </div>
+      <div class="keep-file" id="print-all-area" hidden>
+        <label class="keep-toggle">
+          <input type="checkbox" id="print-all">
+          <span>
+            <strong>Also print <span id="print-all-count"></span> from your contacts file</strong>
+            <small>Name, phone and email in a list at the end. A long list can add many pages, and anyone who finds the paper can read it.</small>
+          </span>
+        </label>
+      </div>
       <div class="dlg-actions">
         <button class="btn ghost" value="cancel">Cancel</button>
         <button class="btn primary" value="print">Continue</button>
