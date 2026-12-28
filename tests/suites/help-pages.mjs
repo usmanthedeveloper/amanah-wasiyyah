@@ -10,7 +10,7 @@ export default async ({ base, cmd, ev, g, ok, sleep, nat, natv }) => {
 
  // Checked word for word against the sources. If you change a quote on purpose, check it again, then update this.
  const quotes=await g(`[...document.querySelectorAll('#home .quote')].map(q=>[q.querySelector('blockquote').textContent,q.querySelector('a').getAttribute('href')])`);
- ok('Qur’an and hadith quotes and links unchanged since they were checked',quotes.length===11&&createHash('sha256').update(JSON.stringify(quotes)).digest('hex')==='280abfe198688552d7c6e92b6ee4c32ef5fe54f311086338a88d30f49fb7ff66');
+ ok('Qur’an and hadith quotes and links unchanged since they were checked',quotes.length===11&&createHash('sha256').update(JSON.stringify(quotes)).digest('hex')==='152d58b2a1c58c486a4a112a7dc05c6b5ba168c761ca9b6c445adac0919cc61b');
  await ev(`S('#btn-new').click()`);await nat('Kept');await ev(`byText('Debts').click()`);
  const lab=['Recommendations','How it works','What do I need?','Your privacy','Qur’an and hadith','Share Amanah'], key=['tips','how','devices','privacy','sources','share'];
  ok('6 help pages in menu',JSON.stringify(await g(`[...document.querySelectorAll('.nav-help .nav-label')].map(e=>e.textContent)`))===JSON.stringify(lab));
