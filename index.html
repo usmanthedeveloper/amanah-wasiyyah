@@ -25,12 +25,12 @@
         </div>
       </div>
       <nav class="actions" id="actions" hidden>
-        <button class="btn" id="btn-open-top" type="button">Open file</button>
+        <button class="btn" data-site-only id="btn-open-top" type="button">Open file</button>
         <button class="btn" id="btn-print" type="button">Print / PDF</button>
         <button class="btn" id="btn-history" type="button" title="See or restore earlier versions">History</button>
         <button class="btn primary" id="btn-save" type="button">Save file</button>
         <button class="btn ghost" id="btn-close" type="button" title="Back to the home page. Your draft stays in this browser.">Home</button>
-        <button class="btn danger" id="btn-wipe" type="button" title="Remove the draft from this browser. Your saved files are not deleted.">Clear draft</button>
+        <button class="btn danger" data-site-only id="btn-wipe" type="button" title="Remove the draft from this browser. Your saved files are not deleted.">Clear draft</button>
       </nav>
     </header>
 
@@ -60,9 +60,9 @@
         <ol class="steps">
           <li><strong>Fill it in.</strong> Everything happens in your browser. There are no accounts and no database. Your work is kept automatically in this browser as you type.</li>
           <li><strong>Save your file.</strong> You get one <code>.amanah.html</code> file that opens in any browser. We recommend protecting it with a passphrase: your browser then encrypts everything (AES-256) before it downloads.</li>
-          <li><strong>Keep the file anywhere.</strong> Google Drive, Dropbox, OneDrive, iCloud, a USB stick, or email. If it is protected, nobody can read it without the passphrase.</li>
+          <li><strong>Keep the file anywhere.</strong> Google Drive, Dropbox, OneDrive, iCloud or a USB stick. If it is protected, nobody can read it without the passphrase.</li>
           <li><strong>Tell the right people.</strong> Share the file link with your executor or family. Give them the passphrase <em>separately</em>, for example in a sealed envelope or with your solicitor.</li>
-          <li><strong>Update it any time.</strong> Open the file here, make changes, and save again. Chrome and Edge on a computer can update the same file. Other browsers download a new one, so keep the newest.</li>
+          <li><strong>Update it any time.</strong> Open the file, here or by double-clicking it on a computer, make changes, and save again. Chrome and Edge on a computer can update the same file. Other browsers download a new one, so keep the newest.</li>
         </ol>
       </section>
 
@@ -76,7 +76,7 @@
             <p class="device-note">Easiest for writing and updating</p>
             <ul>
               <li><strong>Save</strong> can update the same file each time.</li>
-              <li><strong>To read a saved file:</strong> double-click it and type the passphrase. This works without internet.</li>
+              <li><strong>To open a saved file:</strong> double-click it and type the passphrase. You can read, change and print it without internet.</li>
             </ul>
           </div>
           <div class="device">
@@ -85,7 +85,7 @@
             <p class="device-note">Works well, with one difference</p>
             <ul>
               <li>Each save downloads a new file, so keep the newest.</li>
-              <li><strong>To read a saved file:</strong> double-click it and type the passphrase.</li>
+              <li><strong>To open a saved file:</strong> double-click it and type the passphrase. This works without internet.</li>
             </ul>
           </div>
           <div class="device">
@@ -103,7 +103,7 @@
               <div><h3>Android phone and tablet</h3><p class="badges"><span class="badge">Chrome</span></p></div></div>
             <p class="device-note">You can also pick people from your phone contacts</p>
             <ul>
-              <li><strong>To read a saved file:</strong> tap it and open it with Chrome. If you see <strong>Read it here</strong>, type the passphrase.</li>
+              <li><strong>To read a saved file:</strong> tap it and open it with Chrome. If you see <strong>Open it here</strong>, type the passphrase.</li>
               <li>If not, tap <strong>Open in Amanah</strong>, or choose the file on this website.</li>
             </ul>
           </div>
@@ -121,7 +121,7 @@
           <li><strong>Locked down.</strong> The page’s security rules tell your browser to block it from sending data to any other website, even if something went wrong in the code.</li>
           <li><strong>Strong encryption.</strong> Files you protect with a passphrase use AES-256, and only the passphrase opens them. Your draft, printed copies and files saved without a passphrase are not encrypted.</li>
           <li><strong>What a web host can see.</strong> As with any website, the company that hosts it can see that the page was visited, with basics such as IP address and country. It never sees what you write.</li>
-          <li><strong>You can leave at any time.</strong> <strong>Clear draft</strong> removes everything from this browser. It does not delete your saved files, which open without us, even offline.</li>
+          <li><strong>You can leave at any time.</strong> <strong>Clear draft</strong> removes everything from this browser. It does not delete your saved files. On a computer they open without us, even offline. On an iPhone, a file with a passphrase usually needs this website.</li>
           <li><strong>You can check all of this.</strong> The code is <a href="https://github.com/usmanthedeveloper/amanah-wasiyyah" target="_blank" rel="noopener noreferrer">open for anyone to read</a>, and the bottom of this page shows how to test it yourself.</li>
         </ul>
       </section>
@@ -134,7 +134,7 @@
             <ul>
               <li><strong>If you forget your passphrase, nobody can recover a protected file, including us.</strong></li>
               <li>This is a companion to an Islamic will, <em>not</em> a replacement for one. In most countries a will must be signed and witnessed to be legally valid.</li>
-              <li>Your draft in this browser is <em>not</em> encrypted. On a shared or work computer, save your file and then use <strong>Clear draft</strong> when you are done. Your saved file is not deleted.</li>
+              <li data-site-only>Your draft in this browser is <em>not</em> encrypted. On a shared or work computer, save your file and then use <strong>Clear draft</strong> when you are done. Your saved file is not deleted.</li>
               <li>A printed or PDF copy is <em>not</em> encrypted. Keep it somewhere safe.</li>
             </ul>
           </div>
@@ -151,6 +151,8 @@
             <ul>
               <li><strong>Tell at least two people you trust</strong>, such as your executor and a close relative, that this exists and where to find it.</li>
               <li><strong>Make sure someone trusted can get the passphrase.</strong> You could give the file to one person and the passphrase to another.</li>
+              <li><strong>Share a private link rather than emailing the file.</strong> Google Drive, Dropbox and similar let you choose exactly who can open it, and stop sharing later. If you keep updating the same file there, the link always leads to the newest version. They should download the file, then open it.</li>
+              <li><strong>Other ways</strong> include WhatsApp or a USB stick. However you share it, use a passphrase and give it to them separately, in person or by phone.</li>
               <li><strong>Ask them to try opening it now</strong>, while you can still help.</li>
               <li><strong>Share only what each person needs.</strong> For someone who only has to make calls, print the contacts on their own.</li>
             </ul>
@@ -184,6 +186,84 @@
         </div>
       </section>
 
+      <section class="how" data-help="sources">
+        <h2>📗 From the Qur’an and hadith</h2>
+        <p>Some of the teachings behind this planner. Each one links to its source, where you can read it in full and in Arabic.</p>
+        <div class="tips">
+          <div class="tip">
+            <h3>🤝 Keeping a trust (amanah)</h3>
+            <figure class="quote">
+              <figcaption>Giving back what belongs to others</figcaption>
+              <blockquote>“Indeed, Allāh commands you to render trusts to whom they are due and when you judge between people to judge with justice. Excellent is that which Allāh instructs you. Indeed, Allāh is ever Hearing and Seeing.”</blockquote>
+              <a href="https://quran.com/4/58" target="_blank" rel="noopener noreferrer">Qur’an 4:58</a>
+            </figure>
+            <figure class="quote">
+              <figcaption>Describing the believers who succeed</figcaption>
+              <blockquote>“And they who are to their trusts and their promises attentive”</blockquote>
+              <a href="https://quran.com/23/8" target="_blank" rel="noopener noreferrer">Qur’an 23:8</a>
+            </figure>
+          </div>
+          <div class="tip">
+            <h3>✍️ Writing your wishes down</h3>
+            <figure class="quote">
+              <figcaption>Having a will ready</figcaption>
+              <blockquote>“It is not permissible for any Muslim who has something to will to stay for two nights without having his last will and testament written and kept ready with him”</blockquote>
+              <a href="https://sunnah.com/bukhari:2738" target="_blank" rel="noopener noreferrer">Sahih al-Bukhari 2738</a>
+            </figure>
+            <figure class="quote">
+              <figcaption>The Prophet ﷺ, when asked about giving away one third</figcaption>
+              <blockquote>“Yes, one third, yet even one third is too much. It is better for you to leave your inheritors wealthy than to leave them poor begging others …”</blockquote>
+              <a href="https://sunnah.com/bukhari:2742" target="_blank" rel="noopener noreferrer">Sahih al-Bukhari 2742</a>
+            </figure>
+          </div>
+          <div class="tip">
+            <h3>💷 Debts</h3>
+            <figure class="quote">
+              <figcaption>Recording what is owed</figcaption>
+              <blockquote>“O you who have believed, when you contract a debt for a specified term, write it down. …”</blockquote>
+              <a href="https://quran.com/2/282" target="_blank" rel="noopener noreferrer">Qur’an 2:282</a>
+            </figure>
+            <figure class="quote">
+              <figcaption>Why debts should be settled</figcaption>
+              <blockquote>“The believer's soul is suspended by his debt until it is settled for him”</blockquote>
+              <a href="https://sunnah.com/tirmidhi:1079" target="_blank" rel="noopener noreferrer">Jami’ at-Tirmidhi 1079</a>
+            </figure>
+          </div>
+          <div class="tip">
+            <h3>⏳ Preparing while there is time</h3>
+            <figure class="quote">
+              <figcaption>Death comes to everyone</figcaption>
+              <blockquote>“Every soul will taste death …”</blockquote>
+              <a href="https://quran.com/3/185" target="_blank" rel="noopener noreferrer">Qur’an 3:185</a>
+            </figure>
+            <figure class="quote">
+              <figcaption>Not leaving good deeds too late</figcaption>
+              <blockquote>“And spend [in the way of Allāh] from what We have provided you before death approaches one of you and he says, "My Lord, if only You would delay me for a brief term so I would give charity and be of the righteous."”</blockquote>
+              <a href="https://quran.com/63/10" target="_blank" rel="noopener noreferrer">Qur’an 63:10</a>
+            </figure>
+            <figure class="quote">
+              <figcaption>What still benefits you afterwards</figcaption>
+              <blockquote>“When a man dies, his acts come to an end, but three, recurring charity, or knowledge (by which people) benefit, or a pious son, who prays for him (for the deceased)”</blockquote>
+              <a href="https://sunnah.com/muslim:1631" target="_blank" rel="noopener noreferrer">Sahih Muslim 1631</a>
+            </figure>
+          </div>
+          <div class="tip">
+            <h3>🤲 For those left behind</h3>
+            <figure class="quote">
+              <figcaption>What the patient say in hardship</figcaption>
+              <blockquote>“Who, when disaster strikes them, say, "Indeed we belong to Allāh, and indeed to Him we will return."”</blockquote>
+              <a href="https://quran.com/2/156" target="_blank" rel="noopener noreferrer">Qur’an 2:156</a>
+            </figure>
+            <figure class="quote">
+              <figcaption>The Prophet ﷺ, standing at a grave after a burial</figcaption>
+              <blockquote>“Seek forgiveness for your brother, and beg steadfastness for him, for he will be questioned now”</blockquote>
+              <a href="https://sunnah.com/abudawud:3221" target="_blank" rel="noopener noreferrer">Sunan Abi Dawud 3221</a>
+            </figure>
+          </div>
+        </div>
+        <p class="muted small-print">Qur’an translation: Saheeh International. These are short extracts to encourage you, not religious rulings. For your own situation, please ask a scholar you trust. The links open other websites, and nothing you write is sent to them.</p>
+      </section>
+
       <section class="how" data-help="share">
         <h2>💚 Share Amanah with someone you love</h2>
         <p>Most families have to search for this information at the hardest time. Help someone prepare by sending them this site.</p>
@@ -196,6 +276,9 @@
       </section>
     </main>
 
+    <!-- Reading view, used inside saved files -->
+    <main id="reader-view" class="home" hidden></main>
+
     <!-- Editor -->
     <div id="editor" class="editor" hidden>
       <aside class="sidebar">
@@ -207,12 +290,12 @@
     </div>
 
     <footer class="site-footer">
-      <p class="footer-main">
+      <p class="footer-main" data-site-only>
         🔒 <strong>Nothing you type is ever sent anywhere or saved on our server.</strong>
         There is no database and no server storage. Your draft is kept only in this browser, on this device,
         until you clear it or clear your browser data.
       </p>
-      <details class="proof">
+      <details class="proof" data-site-only>
         <summary>Don’t take our word for it. Check it yourself.</summary>
         <ol>
           <li>On a computer, press <kbd>F12</kbd> (or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd>; on a Mac <kbd>⌘</kbd>+<kbd>⌥</kbd>+<kbd>I</kbd>) to open the browser’s developer tools.</li>

@@ -1,0 +1,24 @@
+// Help pages in the menu show the home page text.
+
+import { createHash } from 'node:crypto';
+
+export default async ({ base, cmd, ev, g, ok, sleep, nat, natv }) => {
+
+
+ ok('on home page: 6 groups',await g(`[...document.querySelectorAll('#tips-content .tip')].filter(e=>e.offsetParent).length===6`));
+ await ev(`S('#tips-content').scrollIntoView({block:'start'});window.scrollBy(0,-130)`);
+
+ // Checked word for word against the sources. If you change a quote on purpose, check it again, then update this.
+ const quotes=await g(`[...document.querySelectorAll('#home .quote')].map(q=>[q.querySelector('blockquote').textContent,q.querySelector('a').getAttribute('href')])`);
+ ok('Qur’an and hadith quotes and links unchanged since they were checked',quotes.length===11&&createHash('sha256').update(JSON.stringify(quotes)).digest('hex')==='280abfe198688552d7c6e92b6ee4c32ef5fe54f311086338a88d30f49fb7ff66');
+ await ev(`S('#btn-new').click()`);await nat('Kept');await ev(`byText('Debts').click()`);
+ const lab=['Recommendations','How it works','What do I need?','Your privacy','Qur’an and hadith','Share Amanah'], key=['tips','how','devices','privacy','sources','share'];
+ ok('6 help pages in menu',JSON.stringify(await g(`[...document.querySelectorAll('.nav-help .nav-label')].map(e=>e.textContent)`))===JSON.stringify(lab));
+ for(let i=0;i<6;i++){await ev(`document.querySelectorAll('.nav-help')[${i}].click()`);await sleep(80);
+  ok(lab[i]+': same text as home, one active, no repeated ids',await g(`(()=>{const n=t=>t.replace(/\\s+/g,'');const sec=S('[data-help=${key[i]}]').cloneNode(true);sec.querySelector('h2').remove();const ids=[...document.querySelectorAll('[id]')].map(e=>e.id);return n(S('.help-page').textContent)===n(sec.textContent)&&n(sec.textContent).length>80&&document.querySelectorAll('.nav-item.active').length===1&&S('.nav-item.active').textContent.includes(${JSON.stringify(lab[i])})&&new Set(ids).size===ids.length})()`)); }
+ await ev(`window.cp=null;Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{cp=t}}});S('.help-page .copy-link').click()`);await sleep(80);ok('copy link works on the menu page',await g(`cp==='${base}'&&S('.help-page .share-link').value===cp`));
+ await ev(`S('.pager .btn').click()`);ok('back returns to the section you were in',await g(`S('#panel h1').textContent.includes('Debts')&&!state.help`));
+ await ev(`byText('About me').click()`);ok('answers untouched',await natv()==='Kept');
+ await ev(`document.querySelectorAll('.nav-help')[3].click();S('#btn-close').click();byText('Continue').click()`);ok('reopening starts on a section',await g(`!state.help&&!!S('#panel .field')`));
+ await ev(`document.querySelectorAll('.nav-help')[2].click()`);await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:800,deviceScaleFactor:1,mobile:true});await sleep(200);ok('phone: no sideways overflow',await g(`document.documentElement.scrollWidth<=390`));
+};

@@ -272,6 +272,16 @@ dialog.wide-dialog { width: min(560px, calc(100vw - 2rem)); }
 .share-row input { flex: 1 1 220px; min-width: 0; width: auto; }
 .share-row + .small-print { margin-bottom: 0; }
 
+/* ---------- Inside a saved file ---------- */
+.amanah-file:not(.app-open) #app { display: none; }
+.amanah-file [data-site-only] { display: none !important; }
+.file-intro .brand { margin-bottom: 1.25rem; }
+.file-intro h1 { margin: 0 0 .5rem; font-size: 1.5rem; }
+.file-intro .how { margin-top: 1rem; }
+.reader-bar { display: flex; flex-wrap: wrap; gap: .5rem; }
+#reader-view .how { margin-top: 1rem; }
+.version-view h1 { margin: 0; font-size: 1.5rem; }
+
 /* ---------- Devices ---------- */
 .devices { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: .8rem; margin: 1rem 0; }
 .device { border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; }
@@ -292,6 +302,9 @@ dialog.wide-dialog { width: min(560px, calc(100vw - 2rem)); }
 .tip li { margin: .4rem 0; }
 .tip-note { border-left: 5px solid var(--warn-ink); }
 .tip-avoid { border-left: 5px solid var(--danger); }
+.quote { margin: .9rem 0 0; }
+.quote figcaption { font-weight: 600; }
+.quote blockquote { margin: .3rem 0; padding-left: .9rem; border-left: 3px solid var(--accent); }
 .nav-heading { margin: .75rem .75rem .25rem; padding-top: .75rem; border-top: 1px solid var(--border); font-size: .8rem; font-weight: 600; color: var(--muted); }
 .help-page { margin-top: 1rem; }
 .help-page > :first-child { margin-top: 0; }
@@ -399,7 +412,7 @@ dialog .check { margin: .5rem 0 0; }
 /* ---------- Print ---------- */
 #print-view { display: none; }
 @media print {
-  #app, dialog, .toast { display: none !important; }
+  #app, dialog, .toast, .file-intro { display: none !important; }
   #print-view { display: block; color: #000; font: 11pt/1.45 Georgia, "Times New Roman", serif; }
   #print-view h1 { font-size: 20pt; margin: 0 0 .25rem; }
   #print-view h2 {
