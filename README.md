@@ -46,6 +46,6 @@ Then open http://localhost:8000.
 
 ## Hosting
 
-Any static host works: GitHub Pages, Cloudflare Pages, Netlify. Upload the three files. Keep analytics and third-party scripts off the site.
+Any static host works: GitHub Pages, Cloudflare Pages, Netlify. Upload the three files, plus `_headers` if the host supports it (Cloudflare Pages and Netlify do). It makes the server send the security rules too, and stops other sites from showing this one inside their pages. Keep analytics and third-party scripts off the site.
 
 The plan (domain, Cloudflare Pages, visitor numbers without tracking, and settings to switch off) is in [HOSTING.md](HOSTING.md).
