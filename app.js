@@ -161,8 +161,15 @@ const SCHEMA = [
 const state = {
   data: null,      // the user's information
   current: 'me',   // active section id
+  help: null,      // help page shown instead of the section, if any
   dirty: false,    // unsaved changes
   pendingFile: null,
+  protect: null,   // how the file was last protected: 'encrypt', 'plain' or null (never saved)
+  passphrase: null, // of the open file. Memory only: never written to the draft
+  fileHandle: null, // the file on disk that Save updates, where the browser allows it. Memory only
+  fileHash: null,  // its contents when last read or written, to notice changes made elsewhere
+  saved: null,     // last saved version (see Version history)
+  history: [],     // versions before that one
 };
 
 function emptyData() {
@@ -242,6 +249,9 @@ function saveDraftNow() {
       current: state.current,
       dirty: state.dirty,
       data: state.data,
+      protect: state.protect,
+      saved: state.saved,
+      history: state.history,
     }));
     setDraftError(false);
   } catch (e) {
@@ -284,6 +294,9 @@ function wipeDraft() {
 
 function restoreDraft(d) {
   state.data = normaliseData(d.data);
+  setHistory(d.saved, d.history);
+  setProtection(d.protect === 'plain' || d.protect === 'encrypt' ? d.protect : null, null);
+  setFile(null);
   state.current = SCHEMA.some(s => s.id === d.current) ? d.current : 'me';
   state.dirty = !!d.dirty;
 }
@@ -328,6 +341,7 @@ function showHome() {
 }
 
 function showEditor() {
+  state.help = null;
   $('home').hidden = true;
   $('editor').hidden = false;
   $('actions').hidden = false;
@@ -345,18 +359,87 @@ function renderNav() {
   const nav = $('section-nav');
   nav.replaceChildren(...SCHEMA.map(s => {
     const n = sectionCount(s);
+    const active = s.id === state.current && !state.help;
     return h('button', {
       type: 'button',
-      class: 'nav-item' + (s.id === state.current ? ' active' : ''),
-      'aria-current': s.id === state.current ? 'page' : null,
+      class: 'nav-item' + (active ? ' active' : ''),
+      'aria-current': active ? 'page' : null,
       onclick: () => go(s.id),
     },
       h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, s.icon),
       h('span', { class: 'nav-label' }, s.title),
       n ? h('span', { class: 'nav-count' }, n) : null,
     );
-  }));
+  }), h('div', { class: 'nav-heading' }, 'Help and advice'), ...HELP_PAGES.map(p => h('button', {
+    type: 'button',
+    class: 'nav-item nav-help' + (p.id === state.help ? ' active' : ''),
+    'aria-current': p.id === state.help ? 'page' : null,
+    onclick: () => openHelp(p.id),
+  },
+    h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, p.icon),
+    h('span', { class: 'nav-label' }, p.title))));
   $('dirty-note').hidden = !state.dirty;
+}
+
+/**
+ * Help pages in the menu. Each one shows a copy of the matching home page
+ * section (data-help), so the text is written once, in index.html.
+ */
+const HELP_PAGES = [
+  { id: 'tips', icon: '💡', title: 'Recommendations' },
+  { id: 'how', icon: '📖', title: 'How it works' },
+  { id: 'devices', icon: '📱', title: 'What do I need?' },
+  { id: 'privacy', icon: '🔒', title: 'Your privacy' },
+  { id: 'share', icon: '💚', title: 'Share Amanah' },
+];
+
+function openHelp(id) {
+  state.help = id;
+  renderNav();
+  renderPanel();
+  window.scrollTo(0, 0);
+}
+
+function renderHelp() {
+  const page = HELP_PAGES.find(p => p.id === state.help);
+  const copy = document.querySelector(`[data-help="${page.id}"]`).cloneNode(true);
+  copy.querySelector('h2').remove();
+  copy.querySelectorAll('[id]').forEach(el => el.removeAttribute('id')); // ids must stay unique
+  wireShare(copy);
+  const back = SCHEMA.find(s => s.id === state.current);
+  $('panel').replaceChildren(
+    h('h1', {}, h('span', { 'aria-hidden': 'true' }, page.icon + ' '), page.title),
+    h('div', { class: 'card help-page' }, ...copy.childNodes),
+    h('div', { class: 'pager' },
+      h('button', { type: 'button', class: 'btn', onclick: () => go(back.id) }, '← Back to ' + back.title)),
+  );
+}
+
+/* ---- Share the site (its address only, never the user's data) ---- */
+
+function wireShare(root) {
+  const link = root.querySelector('.share-link');
+  if (!link) return;
+  link.value = siteUrl();
+  link.addEventListener('focus', () => link.select());
+  root.querySelector('.copy-link').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(siteUrl());
+      toast('Link copied. You can paste it into a message.');
+    } catch {
+      link.focus(); // selects it, ready to copy by hand
+      toast('Your browser did not allow copying. The link is selected, so you can copy it yourself.');
+    }
+  });
+  const share = root.querySelector('.share-site');
+  share.hidden = typeof navigator.share !== 'function';
+  share.addEventListener('click', () => {
+    navigator.share({
+      title: 'Amanah',
+      text: 'Amanah helps you write down your final wishes for your family: who to call, janazah wishes, debts and where everything is. It is private and stays on your own device.',
+      url: siteUrl(),
+    }).catch(() => { /* closed without sharing */ });
+  });
 }
 
 function renderField(f, obj, onChange) {
@@ -384,6 +467,7 @@ function renderField(f, obj, onChange) {
 }
 
 function renderPanel() {
+  if (state.help) { renderHelp(); return; }
   const s = SCHEMA.find(x => x.id === state.current);
   const panel = $('panel');
   const checkBox = h('div', { class: 'check', role: 'status' });
@@ -450,7 +534,7 @@ function renderPanel() {
   if (s.check) s.check(state.data[s.id], checkBox);
 }
 
-function go(id) { state.current = id; renderNav(); renderPanel(); saveDraft(); window.scrollTo(0, 0); }
+function go(id) { state.current = id; state.help = null; renderNav(); renderPanel(); saveDraft(); window.scrollTo(0, 0); }
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 function move(list, i, d) { [list[i + d], list[i]] = [list[i], list[i + d]]; markDirty(); renderPanel(); }
 function focusLastCard() {
@@ -792,11 +876,10 @@ async function deriveKey(passphrase, salt, iterations) {
     base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
-async function encryptData(data, passphrase) {
+async function encryptData(payload, passphrase) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await deriveKey(passphrase, salt, KDF_ITERATIONS);
-  const payload = { savedAt: new Date().toISOString(), data };
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(payload))));
   return {
     app: 'Amanah',
@@ -809,14 +892,13 @@ async function encryptData(data, passphrase) {
   };
 }
 
-function plainFile(data) {
+function plainFile(payload) {
   return {
     app: 'Amanah',
     version: 1,
     encrypted: false,
     notice: 'This file is NOT protected. Open it with the Amanah website to read it in a friendly layout.',
-    savedAt: new Date().toISOString(),
-    data,
+    ...payload,
   };
 }
 
@@ -922,7 +1004,8 @@ function amanahReader() {
     return list.children.length ? list : null;
   }
 
-  function render(data, savedAt) {
+  function render(payload) {
+    var data = payload.data || {}, savedAt = payload.savedAt;
     var view = $('reader-view');
     view.replaceChildren();
     var me = (data && data.me) || {};
@@ -940,6 +1023,8 @@ function amanahReader() {
     bar.append(printBtn, lockBtn);
     view.append(bar, el('h1', null, 'Final wishes of ' + (me.fullName || '—')));
     if (savedAt) view.append(el('p', 'muted', 'Last saved ' + new Date(savedAt).toLocaleString()));
+    var earlier = Array.isArray(payload.history) ? payload.history.length : 0;
+    if (earlier) view.append(el('p', 'muted', 'This is the latest version. ' + (earlier === 1 ? '1 earlier version is' : earlier + ' earlier versions are') + ' also kept in this file. To see earlier versions, open the file on the Amanah website.'));
 
     view.append(el('h2', null, 'First steps for the family'));
     var ol = el('ol');
@@ -995,13 +1080,12 @@ function amanahReader() {
     e.preventDefault();
     var msg = $('reader-msg'), btn = $('reader-go');
     msg.textContent = '';
-    if (!protectedFile) { render(file.data || {}, file.savedAt); return; }
+    if (!protectedFile) { render(file); return; }
     var pass = $('reader-pass').value;
     if (!pass) { msg.textContent = 'Please type the passphrase.'; return; }
     btn.disabled = true; btn.textContent = 'Unlocking…';
     try {
-      var payload = await unlock(pass);
-      render(payload.data || {}, payload.savedAt);
+      render(await unlock(pass));
     } catch (err) {
       msg.textContent = 'That passphrase is not correct.';
     } finally {
@@ -1161,19 +1245,282 @@ async function decryptFile(file, passphrase) {
 }
 
 /* ------------------------------------------------------------------ *
+ * Version history
+ *
+ * Each save keeps the previously saved version inside the new file, encrypted
+ * along with everything else. Only "Save file" creates a version, and only if
+ * something changed. The kept contacts file (vCard) is left out because it can
+ * be large, so restoring a version keeps the current contacts file.
+ *
+ *   state.saved    the last saved version: { savedAt, data } or null
+ *   state.history  versions before that one, oldest first
+ * ------------------------------------------------------------------ */
+
+const MAX_HISTORY = 10;
+
+/** An independent copy of the document, so later edits cannot alter it. */
+function snapshot(data) {
+  const copy = JSON.parse(JSON.stringify(data));
+  delete copy.contactsFile;
+  return copy;
+}
+
+function normaliseVersion(v) {
+  if (!v || typeof v !== 'object' || !v.data || typeof v.data !== 'object') return null;
+  return { savedAt: String(v.savedAt || ''), data: snapshot(normaliseData(v.data)) };
+}
+
+function normaliseHistory(list) {
+  return Array.isArray(list) ? list.map(normaliseVersion).filter(Boolean).slice(-MAX_HISTORY) : [];
+}
+
+function setHistory(saved, history) {
+  state.saved = normaliseVersion(saved);
+  state.history = normaliseHistory(history);
+}
+
+/** Plain-language list of what differs between two versions. Empty if nothing does. */
+function describeChanges(before, after) {
+  const text = v => String(v ?? '').trim();
+  const out = [];
+  for (const s of SCHEMA) {
+    if (!s.repeat) {
+      const fields = s.fields.filter(f => text(before[s.id][f.k]) !== text(after[s.id][f.k]));
+      if (fields.length) out.push(`${s.title}: ${fields.length <= 2 ? fields.map(f => f.label).join('; ') : fields.length + ' answers'} changed`);
+      continue;
+    }
+    const keys = list => list
+      .map(item => s.fields.map(f => text(item[f.k])))
+      .filter(values => values.some(Boolean))
+      .map(values => JSON.stringify(values));
+    const a = keys(before[s.id]), b = keys(after[s.id]);
+    const added = [...b];
+    const removed = a.filter(k => {
+      const i = added.indexOf(k);
+      if (i < 0) return true;
+      added.splice(i, 1);
+      return false;
+    });
+    // Items have no ids: one gone and one new most likely means one was edited.
+    const edited = Math.min(added.length, removed.length);
+    const parts = [
+      added.length > edited ? `${added.length - edited} added` : '',
+      removed.length > edited ? `${removed.length - edited} removed` : '',
+      edited ? `${edited} changed` : '',
+    ].filter(Boolean);
+    if (!parts.length && a.join() !== b.join()) parts.push('order changed');
+    if (parts.length) out.push(`${s.title}: ${parts.join(', ')}`);
+  }
+  return out;
+}
+
+function changedSinceSave() {
+  return state.saved ? describeChanges(state.saved.data, state.data) : [];
+}
+
+/** The earlier versions that belong behind the document as it is now. */
+function historyForSave() {
+  return (changedSinceSave().length ? [...state.history, state.saved] : state.history).slice(-MAX_HISTORY);
+}
+
+function versionDate(v) {
+  return v.savedAt ? new Date(v.savedAt).toLocaleString() : 'Unknown date';
+}
+
+function openHistoryDialog() {
+  showHistoryList();
+  $('dlg-history').showModal();
+}
+
+function showHistoryList() {
+  const unsaved = changedSinceSave();
+  const versions = state.saved ? [...state.history, state.saved] : state.history;
+  const row = (title, changes, buttons) => h('li', { class: 'version' },
+    h('div', { class: 'version-text' }, h('strong', {}, title), changes.map(c => h('small', {}, c))),
+    buttons ? h('div', { class: 'version-actions' }, buttons) : null);
+
+  const rows = versions.map((v, i) => {
+    const isCurrent = v === state.saved && !unsaved.length;
+    return row(
+      versionDate(v) + (isCurrent ? ' (current)' : ''),
+      i ? describeChanges(versions[i - 1].data, v.data) : ['Earliest version kept'],
+      [
+        h('button', { type: 'button', class: 'btn small', onclick: () => showVersion(v) }, 'View'),
+        isCurrent ? null : h('button', { type: 'button', class: 'btn small', onclick: () => restoreVersion(v) }, 'Restore'),
+      ]);
+  }).reverse();
+  if (unsaved.length) rows.unshift(row('Now (not saved to a file yet)', unsaved));
+
+  $('history-title').textContent = 'Version history';
+  $('history-body').replaceChildren(
+    h('p', { class: 'muted' }, `Each time you save a file with changes, the version before it is kept inside. Up to ${MAX_HISTORY} earlier versions are kept.`),
+    rows.length ? h('ul', { class: 'versions' }, rows) : h('p', {}, 'No versions yet. Your first one is created when you save a file.'),
+  );
+  $('history-back').hidden = $('history-back-top').hidden = true;
+  $('history-clear').hidden = !historyForSave().length;
+}
+
+/**
+ * Pair each entry of a version with the same entry in the one it is compared with. Entries have
+ * no ids, so identical ones pair first, then the ones sharing the most answers.
+ */
+function pairEntries(s, entries, others) {
+  const text = v => String(v ?? '').trim();
+  const filled = list => list.filter(item => s.fields.some(f => text(item[f.k])));
+  const shared = (a, b) => s.fields.filter(f => text(a[f.k]) && text(a[f.k]) === text(b[f.k])).length;
+  const same = (a, b) => s.fields.every(f => text(a[f.k]) === text(b[f.k]));
+  const pairs = filled(entries).map(item => ({ item, match: null }));
+  const left = filled(others);
+  const take = (p, i) => { p.match = left[i]; left.splice(i, 1); };
+  for (const p of pairs) {
+    const i = left.findIndex(n => same(p.item, n));
+    if (i >= 0) take(p, i);
+  }
+  const candidates = pairs.filter(p => !p.match)
+    .flatMap(p => left.map(n => ({ p, n, score: shared(p.item, n) })))
+    .filter(c => c.score > 0)
+    .sort((a, b) => b.score - a.score);
+  for (const { p, n } of candidates) {
+    const i = left.indexOf(n);
+    if (!p.match && i >= 0) take(p, i);
+  }
+  return { pairs, added: left.length };
+}
+
+/** A version, read-only, with every answer that differs from `other` marked. */
+function versionParts(data, other, words) {
+  const text = v => String(v ?? '').trim();
+  const tag = label => h('span', { class: 'diff-tag' }, label);
+  const answers = (s, item, current) => {
+    const rows = s.fields
+      .map(f => ({ f, old: text(item[f.k]), differs: !!current && text(item[f.k]) !== text(current[f.k]) }))
+      .filter(r => r.old || r.differs);
+    return rows.length ? h('dl', {}, rows.map(r => h('div', { class: r.differs ? 'diff' : null },
+      h('dt', {}, r.f.label, r.differs ? tag(words.changed) : null),
+      h('dd', {}, r.old || h('em', {}, 'Empty in this version'))))) : null;
+  };
+
+  const parts = [];
+  for (const s of SCHEMA) {
+    const body = [];
+    if (s.repeat) {
+      const { pairs, added } = pairEntries(s, data[s.id], other[s.id]);
+      for (const { item, match } of pairs) {
+        body.push(h('div', { class: 'pv-item' + (match ? '' : ' diff') },
+          match ? null : tag(words.onlyHere), answers(s, item, match)));
+      }
+      if (added) body.push(h('p', { class: 'diff' }, words.onlyThere(added)));
+    } else {
+      body.push(answers(s, data[s.id], other[s.id]));
+    }
+    if (body.some(Boolean)) parts.push(h('h2', {}, s.title), ...body.filter(Boolean));
+  }
+  return parts;
+}
+
+/** Wording for the two things a version can be compared with. */
+const COMPARE = {
+  now: {
+    button: 'Your document now',
+    same: 'This version is the same as your document now.',
+    order: 'This version has the same answers as your document now, in a different order.',
+    intro: 'Highlighted answers are different in your document now.',
+    changed: 'Different now',
+    onlyHere: 'Not in your document now',
+    onlyThere: n => (n === 1 ? '1 entry in your document now is not in this version.' : `${n} entries in your document now are not in this version.`),
+  },
+  previous: {
+    button: 'The version before it',
+    same: 'This version is the same as the one before it.',
+    order: 'This version has the same answers as the one before it, in a different order.',
+    intro: 'Highlighted answers were changed in this version.',
+    changed: 'Changed in this version',
+    onlyHere: 'Added in this version',
+    onlyThere: n => (n === 1 ? '1 entry was removed in this version.' : `${n} entries were removed in this version.`),
+  },
+};
+
+function showVersion(v, compare) {
+  const previous = v === state.saved ? state.history.at(-1) : state.history[state.history.indexOf(v) - 1];
+  const isCurrent = v === state.saved && !changedSinceSave().length;
+  const choices = [isCurrent ? null : 'now', previous ? 'previous' : null].filter(Boolean);
+  const mode = compare || choices[0] || 'now';
+  const other = mode === 'previous' ? previous.data : state.data;
+  const words = COMPARE[mode];
+
+  const parts = versionParts(v.data, other, words);
+  const changes = describeChanges(v.data, other);
+  const orderOnly = changes.length && changes.every(c => c.endsWith(': order changed'));
+  $('history-title').textContent = 'Version from ' + versionDate(v);
+  $('history-body').replaceChildren(
+    choices.length > 1 ? h('div', { class: 'compare', role: 'group', 'aria-label': 'Compare with' },
+      h('span', {}, 'Compare with:'),
+      choices.map(c => h('button', {
+        type: 'button', class: 'btn small', 'aria-pressed': String(c === mode), onclick: () => showVersion(v, c),
+      }, COMPARE[c].button))) : '',
+    h('p', { class: 'muted' }, !changes.length ? words.same : orderOnly ? words.order : words.intro),
+    h('div', { class: 'version-view' }, parts.length ? parts : h('p', {}, 'This version is empty.')),
+    isCurrent ? '' : h('button', { type: 'button', class: 'btn primary', onclick: () => restoreVersion(v) }, 'Restore this version'),
+  );
+  $('history-back').hidden = $('history-back-top').hidden = false;
+  $('history-clear').hidden = true;
+  $('dlg-history').scrollTop = 0;
+}
+
+function restoreVersion(v) {
+  if (changedSinceSave().length || (!state.saved && state.dirty)) {
+    if (!confirm('Your latest changes are not saved to a file yet. Restoring will replace them. Continue?')) return;
+  }
+  const contactsFile = state.data.contactsFile;
+  state.data = normaliseData(snapshot(v.data));
+  if (contactsFile) state.data.contactsFile = contactsFile;
+  $('dlg-history').close();
+  markDirty();
+  saveDraftNow();
+  renderNav();
+  renderPanel();
+  toast('Version restored. Use “Save file” to keep it.');
+}
+
+function clearHistory() {
+  if (!confirm('Delete all earlier versions from this document? This cannot be undone. Files you have already saved are not affected.')) return;
+  // The last saved version may hold something that has since been deleted, so forget that too.
+  if (changedSinceSave().length) state.saved = null;
+  state.history = [];
+  markDirty();
+  saveDraftNow();
+  showHistoryList();
+  toast('Earlier versions deleted. Save a new file to get a copy without them.');
+}
+
+/* ------------------------------------------------------------------ *
  * Save
  * ------------------------------------------------------------------ */
 
+function setProtection(protect, passphrase) {
+  state.protect = protect;
+  state.passphrase = passphrase;
+}
+
+/** 'same' (keep the open file's passphrase), 'encrypt' (type one) or 'plain'. */
 function saveMode() { return document.querySelector('input[name="protect"]:checked').value; }
 
 function updateSaveMode() {
-  const enc = saveMode() === 'encrypt';
-  $('pass-area').hidden = !enc;
-  $('plain-warning').hidden = enc;
+  const mode = saveMode();
+  $('pass-area').hidden = mode !== 'encrypt';
+  $('plain-warning').hidden = mode !== 'plain';
   $('save-error').textContent = '';
 }
 
 function openSaveDialog() {
+  // Start from how the open file is already protected, so saving again is one click.
+  const known = !!state.passphrase;
+  const mode = known ? 'same' : state.protect === 'plain' ? 'plain' : 'encrypt';
+  document.querySelector(`input[name="protect"][value="${mode}"]`).checked = true;
+  $('choice-same').hidden = !known;
+  $('encrypt-title').textContent = known ? '🔑 Use a different passphrase' : '🔒 Protect with a passphrase';
+  $('encrypt-tag').hidden = known;
+  $('pass-again').hidden = known || state.protect !== 'encrypt';
   updateSaveMode();
   $('save-pass').value = '';
   $('save-pass2').value = '';
@@ -1182,16 +1529,27 @@ function openSaveDialog() {
   $('save-pass2').type = 'password';
   $('btn-toggle-pass').textContent = 'Show';
   updateStrength();
+  $('btn-save-copy').hidden = !state.fileHandle;
+  $('save-intro').textContent = state.fileHandle
+    ? `This updates “${state.fileHandle.name}”. To leave it as it is, save as a new file instead.`
+    : 'You will get one .amanah.html file. It opens in any browser. Keep it in Google Drive, Dropbox, on a USB stick, or send it on WhatsApp.';
+  setSaveBusy(null);
+  const earlier = historyForSave().length;
+  $('save-history-area').hidden = !earlier;
+  $('save-history').checked = true;
+  $('save-history-count').textContent = earlier === 1 ? '1 earlier version' : `${earlier} earlier versions`;
   $('dlg-save').showModal();
-  if (saveMode() === 'encrypt') $('save-pass').focus();
+  if (mode === 'encrypt') $('save-pass').focus();
+  else $('btn-do-save').focus();
 }
 
 function updateStrength() {
   const p = $('save-pass').value;
   const el = $('strength');
   let label = '', cls = '';
-  if (!p) { label = 'At least 12 characters. A few random words works well.'; }
-  else if (p.length < 12) { label = 'Too short'; cls = 'bad'; }
+  if (!p) { label = 'At least 6 characters. A few random words works well.'; }
+  else if (p.length < 6) { label = 'Too short'; cls = 'bad'; }
+  else if (p.length < 12) { label = 'Weak: a short passphrase can be guessed. 12 or more characters is much safer.'; cls = 'bad'; }
   else if (p.length < 16 || new Set(p).size < 8) { label = 'OK, but longer is safer'; cls = 'ok'; }
   else { label = 'Strong'; cls = 'good'; }
   el.textContent = label;
@@ -1213,40 +1571,148 @@ function generatePassphrase() {
   return groups.join('-');
 }
 
-async function doSave(e) {
+/* ---- Updating the opened file in place (Chrome and Edge on computers) ---- */
+
+function canUpdateFiles() {
+  return typeof window.showOpenFilePicker === 'function' && typeof window.showSaveFilePicker === 'function';
+}
+
+/** Remember which file on disk this document belongs to. Memory only. */
+function setFile(handle, hash) {
+  state.fileHandle = handle || null;
+  state.fileHash = hash || null;
+}
+
+async function hashOfFile(handle) {
+  return sha256Base64(await (await handle.getFile()).text());
+}
+
+function saveName() {
+  return (state.data.me.fullName || 'my').trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'my';
+}
+
+function downloadHtml(html) {
+  const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  const a = h('a', { href: url, download: `${saveName()}-${new Date().toISOString().slice(0, 10)}.amanah.html` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/** Ask where to save. Returns null if the user cancels, or 'download' if the browser refuses to ask. */
+async function pickSaveTarget(copy) {
+  try {
+    return await window.showSaveFilePicker({
+      suggestedName: saveName() + (copy ? '-copy' : '') + '.amanah.html',
+      types: [{ description: 'Amanah file', accept: { 'text/html': ['.html'] } }],
+    });
+  } catch (ex) {
+    if (ex.name === 'AbortError') return null;
+    console.warn('Save picker unavailable, downloading instead', ex);
+    return 'download';
+  }
+}
+
+/** Checks before replacing the opened file. Returns an error message, or null to go ahead. */
+async function checkBeforeUpdate(handle, losesHistory) {
+  if (await handle.requestPermission({ mode: 'readwrite' }) !== 'granted') {
+    return 'Your browser was not allowed to change the file. Try again and allow it, or use “Save as a new file”.';
+  }
+  if (await hashOfFile(handle) !== state.fileHash &&
+    !confirm(`“${handle.name}” has been changed since you opened it, perhaps on another device. Saving will replace those changes. Continue?`)) {
+    return 'Not saved. Use “Save as a new file” to keep both.';
+  }
+  if (losesHistory && !confirm(`Earlier versions will be removed from “${handle.name}”. Continue?`)) return 'Not saved.';
+  return null;
+}
+
+/** The new contents only replace the old ones once they are completely written. */
+async function writeFile(handle, html) {
+  const out = await handle.createWritable();
+  try {
+    await out.write(html);
+  } catch (ex) {
+    await out.abort().catch(() => {});
+    throw ex;
+  }
+  await out.close();
+}
+
+function setSaveBusy(label) {
+  $('btn-do-save').disabled = $('btn-save-copy').disabled = !!label;
+  $('btn-do-save').textContent = label || (state.fileHandle ? 'Save' : 'Save file');
+}
+
+/**
+ * copy: write a separate file and leave the document, its passphrase, its
+ * history and its link to the opened file exactly as they are.
+ */
+async function doSave(e, copy = false) {
   e.preventDefault();
-  const encrypt = saveMode() === 'encrypt';
+  const mode = saveMode();
+  const encrypt = mode !== 'plain';
   const p1 = $('save-pass').value, p2 = $('save-pass2').value;
   const err = $('save-error');
-  if (encrypt && p1.length < 12) { err.textContent = 'Please use at least 12 characters.'; return; }
-  if (encrypt && p1 !== p2) { err.textContent = 'The two passphrases do not match.'; return; }
-  const btn = $('btn-do-save');
-  btn.disabled = true; btn.textContent = encrypt ? 'Encrypting…' : 'Saving…';
+  err.textContent = '';
+  if (mode === 'encrypt' && p1.length < 6) { err.textContent = 'Please use at least 6 characters.'; return; }
+  if (mode === 'encrypt' && p1 !== p2) { err.textContent = 'The two passphrases do not match.'; return; }
+  setSaveBusy(encrypt ? 'Encrypting…' : 'Saving…');
   try {
-    const file = encrypt ? await encryptData(state.data, p1) : plainFile(state.data);
-    const blob = new Blob([await buildAmanahHtml(file)], { type: 'text/html' });
-    const name = (state.data.me.fullName || 'my').trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'my';
-    const date = new Date().toISOString().slice(0, 10);
-    const a = h('a', { href: URL.createObjectURL(blob), download: `${name}-${date}.amanah.html` });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    state.dirty = false;
-    saveDraftNow();
-    if (!$('editor').hidden) renderNav();
+    const passphrase = mode === 'same' ? state.passphrase : p1;
+    const savedAt = new Date().toISOString();
+    const history = historyForSave();
+    const payload = { savedAt, data: state.data };
+    const withHistory = $('save-history').checked;
+    if (history.length && withHistory) payload.history = history;
+    const html = await buildAmanahHtml(encrypt ? await encryptData(payload, passphrase) : plainFile(payload));
+
+    let target = 'download';
+    if (state.fileHandle && !copy) {
+      target = state.fileHandle;
+      const problem = await checkBeforeUpdate(target, history.length > 0 && !withHistory);
+      if (problem) { err.textContent = problem; return; }
+    } else if (canUpdateFiles()) {
+      target = await pickSaveTarget(copy);
+      if (!target) return; // cancelled: stay in the dialog
+      // Choosing the opened file itself is an update, not a copy.
+      if (copy && target !== 'download' && await target.isSameEntry(state.fileHandle)) copy = false;
+    }
+
+    const updated = target !== 'download' && target === state.fileHandle;
+    if (target === 'download') downloadHtml(html);
+    else await writeFile(target, html);
+
+    if (!copy) {
+      state.dirty = false;
+      setHistory({ savedAt, data: state.data }, history);
+      if (encrypt) setProtection('encrypt', passphrase);
+      else if (updated || !state.passphrase) setProtection('plain', null);
+      // else: one unprotected download must not unprotect later saves
+      if (target !== 'download') setFile(target, await hashOfFile(target));
+      saveDraftNow();
+      if (!$('editor').hidden) renderNav();
+    }
     const wipeAfter = state.wipeAfterSave;
     $('dlg-save').close();
     if (wipeAfter) { doWipe(); return; }
     $('save-pass').value = $('save-pass2').value = '';
-    toast(encrypt
-      ? 'Protected file downloaded. Now store it somewhere safe, such as Google Drive or Dropbox.'
-      : 'File downloaded (not protected). Store it somewhere only trusted people can see.');
+    if (copy) {
+      toast(`Copy saved${encrypt ? '' : ' (not protected)'}. “${state.fileHandle.name}” has not been changed.`);
+    } else if (target !== 'download') {
+      toast(`${updated ? 'Updated' : 'Saved'} “${target.name}”${encrypt ? '' : ' (not protected)'}.`);
+    } else {
+      toast(encrypt
+        ? (mode === 'same' ? 'File downloaded, protected with the same passphrase.' : 'Protected file downloaded.') + ' Now store it somewhere safe, such as Google Drive or Dropbox.'
+        : 'File downloaded (not protected). Store it somewhere only trusted people can see.');
+    }
   } catch (ex) {
     console.error(ex);
-    err.textContent = 'Something went wrong while saving. Please try again.';
+    err.textContent = state.fileHandle && !copy
+      ? 'The file could not be updated. It may have been moved, deleted or be open in another program. Try “Save as a new file”.'
+      : 'Something went wrong while saving. Please try again.';
   } finally {
-    btn.disabled = false; btn.textContent = 'Save file';
+    setSaveBusy(null);
   }
 }
 
@@ -1260,12 +1726,28 @@ function onFilePicked(e) {
   if (f) openFile(f);
 }
 
+/** Where the browser allows it, open in a way that lets Save update the same file. */
+async function chooseFile() {
+  if (!canUpdateFiles()) { $('file-input').click(); return; }
+  let handle;
+  try {
+    [handle] = await window.showOpenFilePicker();
+  } catch (ex) {
+    if (ex.name !== 'AbortError') $('file-input').click();
+    return;
+  }
+  openFile(await handle.getFile(), handle);
+}
+
 /** Load a .amanah file (from the picker or drag-and-drop) for editing. */
-async function openFile(f) {
+async function openFile(f, handle = null) {
   if (f.size > 30 * 1024 * 1024) { alert('That file is too large to be an Amanah file.'); return; }
-  const parsed = extractAmanah(await f.text());
+  const text = await f.text();
+  const parsed = extractAmanah(text);
   if (!parsed) { alert('“' + f.name + '” does not look like an Amanah file.'); return; }
-  openParsed(parsed, f.name);
+  // Older .amanah files are plain JSON: save those as a new .amanah.html instead of updating them.
+  const source = handle && /\.html?$/i.test(f.name) ? { handle, hash: await sha256Base64(text) } : null;
+  openParsed(parsed, f.name, source);
 }
 
 /**
@@ -1292,12 +1774,13 @@ function extractAmanah(text) {
   }
 }
 
-function openParsed(parsed, label) {
+function openParsed(parsed, label, source = null) {
   // Ask only after a file is chosen, so the browser never blocks the file picker.
   if (state.data) saveDraftNow();
   if (!okToReplaceDraft()) return;
-  if (!isEncrypted(parsed)) { loadPayload(parsed); return; }
+  if (!isEncrypted(parsed)) { loadPayload(parsed, null, source); return; }
   state.pendingFile = parsed;
+  state.pendingSource = source;
   $('open-filename').textContent = label;
   $('open-pass').value = '';
   $('open-error').textContent = '';
@@ -1310,11 +1793,12 @@ async function doOpen(e) {
   const btn = $('btn-do-open');
   btn.disabled = true; btn.textContent = 'Unlocking…';
   try {
-    const payload = await decryptFile(state.pendingFile, $('open-pass').value);
+    const passphrase = $('open-pass').value;
+    const payload = await decryptFile(state.pendingFile, passphrase);
     state.pendingFile = null;
     $('open-pass').value = '';
     $('dlg-open').close();
-    loadPayload(payload);
+    loadPayload(payload, passphrase, state.pendingSource);
   } catch (ex) {
     $('open-error').textContent = ex.message === 'passphrase'
       ? 'That passphrase is not correct.'
@@ -1324,13 +1808,251 @@ async function doOpen(e) {
   }
 }
 
-function loadPayload(payload) {
+/** passphrase is null for a file that was not protected. */
+function loadPayload(payload, passphrase, source) {
   state.data = normaliseData(payload.data);
+  setHistory({ savedAt: payload.savedAt, data: state.data }, payload.history);
+  setProtection(passphrase ? 'encrypt' : 'plain', passphrase);
+  setFile(source?.handle, source?.hash);
   state.current = 'me';
   state.dirty = false;
   saveDraftNow();
   showEditor();
   if (payload.savedAt) toast('Opened. Last saved ' + new Date(payload.savedAt).toLocaleString() + '.');
+}
+
+/* ------------------------------------------------------------------ *
+ * QR codes for the printed copy
+ *
+ * A small QR encoder (byte mode, error correction level M, versions 1-15),
+ * written here so the site needs no outside code and no network.
+ * ------------------------------------------------------------------ */
+
+// Level M, by version: error correction bytes per block, and number of blocks.
+const QR_ECC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24];
+const QR_BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10];
+const QR_MASKS = [
+  (x, y) => (x + y) % 2 === 0,
+  (x, y) => y % 2 === 0,
+  (x, y) => x % 3 === 0,
+  (x, y) => (x + y) % 3 === 0,
+  (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0,
+  (x, y) => (x * y) % 2 + (x * y) % 3 === 0,
+  (x, y) => ((x * y) % 2 + (x * y) % 3) % 2 === 0,
+  (x, y) => ((x + y) % 2 + (x * y) % 3) % 2 === 0,
+];
+
+function qrTotalBytes(version) {
+  let bits = (16 * version + 128) * version + 64;
+  if (version >= 2) {
+    const n = Math.floor(version / 7) + 2;
+    bits -= (25 * n - 10) * n - 55;
+    if (version >= 7) bits -= 36;
+  }
+  return Math.floor(bits / 8);
+}
+
+/** Multiply in the field QR codes use, GF(2^8) modulo 0x11D. */
+function qrMultiply(a, b) {
+  let z = 0;
+  for (let i = 7; i >= 0; i--) {
+    z = (z << 1) ^ ((z >>> 7) * 0x11D);
+    z ^= ((b >>> i) & 1) * a;
+  }
+  return z;
+}
+
+/** Reed-Solomon error correction bytes for one block. */
+function qrErrorBytes(block, count) {
+  const divisor = new Array(count).fill(0);
+  divisor[count - 1] = 1;
+  let root = 1;
+  for (let i = 0; i < count; i++) {
+    for (let j = 0; j < count; j++) {
+      divisor[j] = qrMultiply(divisor[j], root) ^ (j + 1 < count ? divisor[j + 1] : 0);
+    }
+    root = qrMultiply(root, 2);
+  }
+  const result = new Array(count).fill(0);
+  for (const byte of block) {
+    const factor = byte ^ result.shift();
+    result.push(0);
+    divisor.forEach((d, i) => { result[i] ^= qrMultiply(d, factor); });
+  }
+  return result;
+}
+
+/** Split into blocks, add error correction and interleave, as the standard requires. */
+function qrCodewords(bytes, version) {
+  const total = qrTotalBytes(version), blocks = QR_BLOCKS[version], ecc = QR_ECC[version];
+  const capacity = total - blocks * ecc;
+  const bits = [];
+  const push = (value, length) => { for (let i = length - 1; i >= 0; i--) bits.push((value >>> i) & 1); };
+  push(4, 4); // byte mode
+  push(bytes.length, version < 10 ? 8 : 16);
+  bytes.forEach(b => push(b, 8));
+  push(0, Math.min(4, capacity * 8 - bits.length));
+  while (bits.length % 8) bits.push(0);
+  const data = [];
+  for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+  for (let pad = 0xEC; data.length < capacity; pad ^= 0xEC ^ 0x11) data.push(pad);
+
+  const shortBlocks = blocks - total % blocks;
+  const shortLength = Math.floor(total / blocks) - ecc;
+  const dataBlocks = [];
+  for (let i = 0, at = 0; i < blocks; i++) {
+    const length = shortLength + (i < shortBlocks ? 0 : 1);
+    dataBlocks.push(data.slice(at, at + length));
+    at += length;
+  }
+  const errorBlocks = dataBlocks.map(b => qrErrorBytes(b, ecc));
+  const out = [];
+  for (let i = 0; i <= shortLength; i++) dataBlocks.forEach(b => { if (i < b.length) out.push(b[i]); });
+  for (let i = 0; i < ecc; i++) errorBlocks.forEach(b => out.push(b[i]));
+  return out;
+}
+
+/** How hard a pattern is to scan. The mask with the lowest score is used. */
+function qrPenalty(m) {
+  const size = m.length;
+  let score = 0, dark = 0;
+  const lines = [...m, ...m.map((_, x) => m.map(row => row[x]))];
+  for (const line of lines) {
+    const s = line.map(Number).join('');
+    for (const run of s.match(/0{5,}|1{5,}/g) || []) score += run.length - 2;
+    for (let i = 0; i + 11 <= size; i++) {
+      const part = s.slice(i, i + 11);
+      if (part === '10111010000' || part === '00001011101') score += 40;
+    }
+  }
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (m[y][x]) dark++;
+      if (x && y && m[y][x] === m[y - 1][x] && m[y][x] === m[y][x - 1] && m[y][x] === m[y - 1][x - 1]) score += 3;
+    }
+  }
+  return score + Math.floor(Math.abs(dark / (size * size) - 0.5) * 20) * 10;
+}
+
+/** Text to a square grid of true (dark) and false, or null if it is too long. */
+function qrMatrix(text) {
+  const bytes = [...enc.encode(text)];
+  let version = 1;
+  while (version < QR_ECC.length &&
+    bytes.length + (version < 10 ? 2 : 3) > qrTotalBytes(version) - QR_BLOCKS[version] * QR_ECC[version]) version++;
+  if (version >= QR_ECC.length) return null;
+
+  const size = version * 4 + 17;
+  const m = Array.from({ length: size }, () => new Array(size).fill(false));
+  const fixed = Array.from({ length: size }, () => new Array(size).fill(false));
+  const set = (x, y, dark) => {
+    if (x < 0 || y < 0 || x >= size || y >= size) return;
+    m[y][x] = !!dark;
+    fixed[y][x] = true;
+  };
+
+  for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+  for (const [cx, cy] of [[3, 3], [size - 4, 3], [3, size - 4]]) {
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const d = Math.max(Math.abs(dx), Math.abs(dy));
+      set(cx + dx, cy + dy, d !== 2 && d !== 4);
+    }
+  }
+  const align = [];
+  if (version > 1) {
+    const n = Math.floor(version / 7) + 2;
+    const step = Math.ceil((version * 4 + 4) / (n * 2 - 2)) * 2;
+    for (let pos = size - 7; align.length < n - 1; pos -= step) align.unshift(pos);
+    align.unshift(6);
+  }
+  align.forEach((cx, i) => align.forEach((cy, j) => {
+    const last = align.length - 1;
+    if ((i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0)) return;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      set(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }
+  }));
+  if (version >= 7) {
+    let rem = version;
+    for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25);
+    const bits = version << 12 | rem;
+    for (let i = 0; i < 18; i++) {
+      const a = size - 11 + i % 3, b = Math.floor(i / 3), dark = (bits >>> i) & 1;
+      set(a, b, dark);
+      set(b, a, dark);
+    }
+  }
+  const setFormat = mask => {
+    let rem = mask; // level M is 00, so the format data is just the mask number
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    const bits = (mask << 10 | rem) ^ 0x5412;
+    const bit = i => (bits >>> i) & 1;
+    for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+    set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+    for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+    for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(i));
+    for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(i));
+    set(8, size - 8, true);
+  };
+  setFormat(0); // reserves the space
+
+  const words = qrCodewords(bytes, version);
+  let at = 0;
+  for (let right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let v = 0; v < size; v++) {
+      const y = ((right + 1) & 2) === 0 ? size - 1 - v : v;
+      for (const x of [right, right - 1]) {
+        if (fixed[y][x] || at >= words.length * 8) continue;
+        m[y][x] = !!((words[at >>> 3] >>> (7 - (at & 7))) & 1);
+        at++;
+      }
+    }
+  }
+  const flip = mask => m.forEach((row, y) => row.forEach((dark, x) => { if (!fixed[y][x] && QR_MASKS[mask](x, y)) row[x] = !dark; }));
+  let best = 0, lowest = Infinity;
+  for (let mask = 0; mask < 8; mask++) {
+    flip(mask); setFormat(mask);
+    const score = qrPenalty(m);
+    if (score < lowest) { lowest = score; best = mask; }
+    flip(mask); // flipping twice restores it
+  }
+  flip(best); setFormat(best);
+  return m;
+}
+
+function qrSvg(text) {
+  const m = qrMatrix(text);
+  if (!m) return null;
+  const NS = 'http://www.w3.org/2000/svg';
+  const edge = 4; // blank margin that scanners need
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${m.length + edge * 2} ${m.length + edge * 2}`);
+  svg.setAttribute('shape-rendering', 'crispEdges');
+  const path = document.createElementNS(NS, 'path');
+  const runs = m.flatMap((row, y) => [...row.map(d => (d ? '1' : '0')).join('').matchAll(/1+/g)]
+    .map(r => `M${r.index + edge} ${y + edge}h${r[0].length}v1h-${r[0].length}z`));
+  path.setAttribute('d', runs.join(''));
+  svg.append(path);
+  return svg;
+}
+
+const QR_PREFIX_NOTE = ' Each person is saved with “Amanah-” before their name, for example “Amanah-Aisha”, so you can find them all together by searching for “Amanah”.';
+
+/** The QR code that adds a person to a phone's contacts, or null if there is nothing useful to add. */
+function contactQr(c) {
+  if (c.role === 'Do NOT contact') return null;
+  const clean = v => String(v ?? '').trim();
+  const safe = v => v.replace(/([\\;,])/g, '\\$1').replace(/\s+/g, ' ');
+  const phones = clean(c.phone).split(/[,;/\n]/).map(clean).filter(Boolean);
+  const emails = clean(c.email).split(/[,;\s]+/).filter(Boolean);
+  if (!phones.length && !emails.length) return null;
+  // The prefix keeps everyone added this way together in the phone's contacts, near the top.
+  // No spaces around the dash: phones split names at spaces, so “Amanah” would become the first name.
+  const name = 'Amanah-' + safe([...(clean(c.name) || phones[0] || emails[0])].slice(0, 60).join('')); // a very long name would not fit
+  const card = (tels, mails) => ['BEGIN:VCARD', 'VERSION:3.0', `N:;${name};;;`, `FN:${name}`,
+    ...tels.map(t => 'TEL:' + safe(t)), ...mails.map(m => 'EMAIL:' + safe(m)), 'END:VCARD'].join('\r\n');
+  return qrSvg(card(phones, emails)) || qrSvg(card(phones.slice(0, 1), emails.slice(0, 1)));
 }
 
 /* ------------------------------------------------------------------ *
@@ -1347,17 +2069,10 @@ const FIRST_STEPS = [
   'Carry out the wasiyyah (up to one third), then divide the rest according to fara’id.',
 ];
 
-function buildPrintView() {
-  const d = state.data;
-  const pv = $('print-view');
+/** Every filled-in section, read-only, for printing. */
+function documentParts(d, qr = false) {
   const has = v => String(v ?? '').trim() !== '';
-
-  const parts = [
-    h('h1', {}, 'Final wishes of ' + (d.me.fullName || '—')),
-    h('p', { class: 'pv-meta' }, 'Printed ' + new Date().toLocaleDateString() + ' · This copy is not encrypted. Keep it safe.'),
-    h('h2', {}, 'First steps for my family'),
-    h('ol', {}, FIRST_STEPS.map(s => h('li', {}, s))),
-  ];
+  const parts = [];
 
   for (const s of SCHEMA) {
     const v = d[s.id];
@@ -1371,7 +2086,10 @@ function buildPrintView() {
           has(item.value) ? h('p', { class: 'pv-text' }, item.value) : null)));
         continue;
       }
-      items.forEach(item => parts.push(h('div', { class: 'pv-item' },
+      const codes = items.map(item => (qr && s.id === 'contacts' ? contactQr(item) : null));
+      if (codes.some(Boolean)) parts.push(h('p', { class: 'pv-meta' }, 'To add someone to a phone, open its camera and point it at the square code beside their details.' + QR_PREFIX_NOTE));
+      items.forEach((item, i) => parts.push(h('div', { class: 'pv-item' + (codes[i] ? ' pv-with-qr' : '') },
+        codes[i],
         h('dl', {}, s.fields.filter(f => has(item[f.k])).map(f => [h('dt', {}, f.label), h('dd', {}, item[f.k])])))));
     } else {
       const fields = s.fields.filter(f => has(v[f.k]));
@@ -1380,12 +2098,115 @@ function buildPrintView() {
       parts.push(h('dl', {}, fields.map(f => [h('dt', {}, f.label), h('dd', {}, v[f.k])])));
     }
   }
+  return parts;
+}
+
+function sheetScope() { return document.querySelector('input[name="sheet-scope"]:checked').value; }
+
+/**
+ * Who goes on the contact sheet. 'people' keeps the order of "People to inform";
+ * 'all' adds everyone in the kept contacts file, A-Z. Anyone marked
+ * "Do NOT contact" is left out, even if they are also in the contacts file.
+ */
+function sheetPeople(scope) {
+  const listed = state.data.contacts.filter(c => [c.name, c.phone, c.email].some(v => String(v ?? '').trim()));
+  const names = c => String(c.name ?? '').trim().toLowerCase();
+  const numbers = c => String(c.phone ?? '').split(/[,;/\n]/).map(p => p.replace(/\D/g, '').slice(-9)).filter(p => p.length > 5);
+  const wanted = listed.filter(c => c.role !== 'Do NOT contact');
+  if (scope !== 'all' || !state.data.contactsFile) return wanted;
+
+  const avoid = listed.filter(c => c.role === 'Do NOT contact');
+  const avoidNames = new Set(avoid.map(names).filter(Boolean)), avoidNumbers = new Set(avoid.flatMap(numbers));
+  const key = c => names(c) + '|' + (numbers(c)[0] || '');
+  const seen = new Set(wanted.map(key));
+  const extra = parseVCards(state.data.contactsFile.vcf).filter(c => {
+    if (avoidNames.has(names(c)) || numbers(c).some(n => avoidNumbers.has(n)) || seen.has(key(c))) return false;
+    seen.add(key(c));
+    return true;
+  });
+  return [...wanted, ...extra].sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
+}
+
+/** Small cards, four to a row: name, first number (or email) and QR code. */
+function contactSheet(people) {
+  return h('div', { class: 'pv-sheet' }, people.map(c => {
+    const phone = String(c.phone ?? '').split(/[,;/\n]/).map(p => p.trim()).find(Boolean);
+    return h('div', { class: 'pv-card' },
+      contactQr(c),
+      h('strong', {}, c.name || '(no name)'),
+      h('span', {}, phone || c.email || 'No number'));
+  }));
+}
+
+function updatePrintOptions() {
+  const cf = state.data.contactsFile;
+  const sheet = $('print-sheet').checked;
+  const only = sheet && $('sheet-only').checked;
+  $('sheet-options').hidden = !sheet;
+  $('sheet-scopes').hidden = !cf;
+  $('print-qr-area').hidden = only || !state.data.contacts.some(c => contactQr(c));
+  $('print-all-area').hidden = only || !cf;
+  if (sheet) {
+    const n = sheetPeople(sheetScope()).length, pages = Math.ceil((n + 4) / 20); // the heading takes one row of the first page
+    $('sheet-size').textContent = `${n} ${n === 1 ? 'contact' : 'contacts'}, about ${pages} ${pages === 1 ? 'page' : 'pages'}.`;
+  }
+}
+
+function openPrintDialog() {
+  const cf = state.data.contactsFile;
+  const people = sheetPeople('people').length;
+  // The contact sheet is the recommended default. It already has everyone's QR
+  // code, so the codes beside "People to inform" start off. Printing the whole
+  // contacts file is never a default: it puts other people's details on paper.
+  $('print-sheet-area').hidden = !sheetPeople('all').length;
+  $('print-sheet').checked = people > 0;
+  $('sheet-only').checked = false;
+  $('sheet-people').disabled = !people;
+  document.querySelector(`input[name="sheet-scope"][value="${people ? 'people' : 'all'}"]`).checked = true;
+  $('print-qr').checked = false;
+  $('print-all').checked = false;
+  $('print-all-count').textContent = cf ? (cf.count === 1 ? 'the 1 contact' : `all ${cf.count} contacts`) : '';
+  updatePrintOptions();
+  $('dlg-print').showModal();
+}
+
+/** Everyone in the kept contacts file, as a compact A-Z table. */
+function allContactsTable(cf) {
+  const people = parseVCards(cf.vcf).sort((a, b) => a.name.localeCompare(b.name));
+  return h('table', { class: 'pv-contacts' },
+    h('thead', {}, h('tr', {}, ['Name', 'Phone', 'Email'].map(t => h('th', {}, t)))),
+    h('tbody', {}, people.map(p => h('tr', {}, [p.name, p.phone, p.email].map(v => h('td', {}, v))))));
+}
+
+function buildPrintView() {
+  const d = state.data;
+  const sheet = $('print-sheet').checked ? contactSheet(sheetPeople(sheetScope())) : null;
+  const scanHint = 'To add someone to a phone, open its camera and point it at their square code.' + QR_PREFIX_NOTE;
+  if (sheet && $('sheet-only').checked) {
+    $('print-view').replaceChildren(
+      h('h1', {}, 'Contacts'),
+      h('p', { class: 'pv-meta' }, scanHint + ' This copy is not encrypted. Keep it safe.'),
+      sheet);
+    return;
+  }
+  const parts = [
+    h('h1', {}, 'Final wishes of ' + (d.me.fullName || '—')),
+    h('p', { class: 'pv-meta' }, 'Printed ' + new Date().toLocaleDateString() + ' · This copy is not encrypted. Keep it safe.'),
+    h('h2', {}, 'First steps for my family'),
+    h('ol', {}, FIRST_STEPS.map(s => h('li', {}, s))),
+    ...documentParts(d, $('print-qr').checked),
+  ];
   if (d.contactsFile) {
-    parts.push(h('h2', {}, 'Contacts file'));
+    const all = $('print-all').checked;
+    parts.push(h('h2', {}, all ? 'All contacts' : 'Contacts file'));
+    if (all) parts.push(allContactsTable(d.contactsFile));
     parts.push(h('p', {}, `The digital Amanah file also contains a contacts file with ${d.contactsFile.count} contacts (${d.contactsFile.fileName}). Open the Amanah file on the website, go to “People to inform” and choose “Download .vcf” to add them all to a phone.`));
   }
   parts.push(h('p', { class: 'pv-meta' }, 'This document records personal wishes. It is not in itself a legally valid will.'));
-  pv.replaceChildren(...parts);
+  if (sheet) {
+    parts.push(h('h2', { class: 'pv-new-page' }, 'Contact sheet'), h('p', { class: 'pv-meta' }, scanHint), sheet);
+  }
+  $('print-view').replaceChildren(...parts);
 }
 
 /* ------------------------------------------------------------------ *
@@ -1404,6 +2225,9 @@ function closeDocument() {
   saveDraftNow();
   state.data = null;
   state.dirty = false;
+  setHistory(null, []);
+  setProtection(null, null);
+  setFile(null);
   $('panel').replaceChildren();
   $('print-view').replaceChildren();
   showHome();
@@ -1429,6 +2253,9 @@ function doWipe() {
   wipeDraft();
   state.data = null;
   state.dirty = false;
+  setHistory(null, []);
+  setProtection(null, null);
+  setFile(null);
   state.wipeAfterSave = false;
   $('panel').replaceChildren();
   $('print-view').replaceChildren();
@@ -1443,13 +2270,16 @@ function doWipe() {
 $('btn-new').addEventListener('click', () => {
   if (!okToReplaceDraft()) return;
   state.data = emptyData();
+  setHistory(null, []);
+  setProtection(null, null);
+  setFile(null);
   state.current = 'me';
   state.dirty = false;
   saveDraftNow();
   showEditor();
 });
-$('btn-open').addEventListener('click', () => $('file-input').click());
-$('btn-open-top').addEventListener('click', () => $('file-input').click());
+$('btn-open').addEventListener('click', chooseFile);
+$('btn-open-top').addEventListener('click', chooseFile);
 
 // Drag and drop a file anywhere on the page to open it.
 window.addEventListener('dragover', e => {
@@ -1460,11 +2290,16 @@ window.addEventListener('dragover', e => {
 window.addEventListener('dragleave', e => {
   if (!e.relatedTarget) document.body.classList.remove('dropping');
 });
-window.addEventListener('drop', e => {
+window.addEventListener('drop', async e => {
   e.preventDefault();
   document.body.classList.remove('dropping');
   const f = e.dataTransfer.files[0];
-  if (f) openFile(f);
+  if (!f) return;
+  // The handle must be requested before the drop event ends.
+  const item = [...e.dataTransfer.items].find(i => i.kind === 'file');
+  const pending = canUpdateFiles() ? item?.getAsFileSystemHandle?.() : null;
+  const handle = await Promise.resolve(pending).catch(() => null);
+  openFile(f, handle?.kind === 'file' ? handle : null);
 });
 $('btn-wipe').addEventListener('click', openWipeDialog);
 $('vcf-input').addEventListener('change', onVcfPicked);
@@ -1514,13 +2349,23 @@ window.addEventListener('pagehide', saveDraftNow);
 $('file-input').addEventListener('change', onFilePicked);
 $('btn-save').addEventListener('click', openSaveDialog);
 $('btn-close').addEventListener('click', closeDocument);
-$('btn-print').addEventListener('click', () => $('dlg-print').showModal());
+$('btn-history').addEventListener('click', openHistoryDialog);
+$('history-back').addEventListener('click', showHistoryList);
+$('history-back-top').addEventListener('click', showHistoryList);
+$('history-clear').addEventListener('click', clearHistory);
+$('dlg-history').addEventListener('close', () => $('history-body').replaceChildren());
+$('btn-print').addEventListener('click', openPrintDialog);
+['print-sheet', 'sheet-only'].forEach(id => $(id).addEventListener('change', updatePrintOptions));
+document.querySelectorAll('input[name="sheet-scope"]').forEach(r => r.addEventListener('change', updatePrintOptions));
 $('dlg-print').addEventListener('close', () => {
-  if ($('dlg-print').returnValue === 'print') { buildPrintView(); setTimeout(() => window.print(), 50); }
+  const go = $('dlg-print').returnValue === 'print';
+  $('dlg-print').returnValue = ''; // so pressing Esc next time does not print
+  if (go) { buildPrintView(); setTimeout(() => window.print(), 50); }
 });
 window.addEventListener('afterprint', () => $('print-view').replaceChildren());
 
-$('form-save').addEventListener('submit', doSave);
+$('form-save').addEventListener('submit', e => doSave(e));
+$('btn-save-copy').addEventListener('click', e => doSave(e, true));
 $('form-open').addEventListener('submit', doOpen);
 document.querySelectorAll('[data-close]').forEach(b =>
   b.addEventListener('click', () => b.closest('dialog').close()));
@@ -1540,6 +2385,7 @@ $('btn-generate').addEventListener('click', () => {
   $('save-error').textContent = 'Write this passphrase down now and keep it safe.';
 });
 
+wireShare($('home'));
 renderResume();
 
 if (!window.crypto?.subtle) {
