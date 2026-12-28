@@ -5,8 +5,8 @@ A website for recording final wishes from an Islamic perspective: who to inform,
 ## Privacy model
 
 - **No backend, no database, no accounts.** The site is three static files (`index.html`, `app.js`, `styles.css`).
-- **Auto-save:** every change is kept as a draft in the browser's `localStorage` (key `amanah.draft.v1`), on that device only. It is never sent anywhere. It stays until the user clicks **Wipe** or clears browser data. The draft is not encrypted, so the UI recommends wiping on shared computers.
-- **Wipe** warns if there are changes not yet saved to a file, and offers **Save file, then wipe**.
+- **Auto-save:** every change is kept as a draft in the browser's `localStorage` (key `amanah.draft.v1`), on that device only. It is never sent anywhere. It stays until the user clicks **Clear draft** or clears browser data. The draft is not encrypted, so the UI recommends clearing it on shared computers.
+- **Clear draft** never touches saved files, and says so. It warns if there are changes not yet saved to a file, and offers **Save file, then clear**.
 - **The page cannot make network requests.** The Content-Security-Policy in `index.html` sets `default-src 'none'`, so the browser itself blocks any attempt to send data anywhere.
 - **Save file** creates one `.amanah.html` file: a small web page with the data in a `<script type="application/json" id="amanah-data">` block. It opens in any browser, including phone previews and WhatsApp.
   - **Built-in reader:** the file contains a small reader script (`amanahReader` in `app.js`, copied in as source). With the passphrase it decrypts and shows everything read-only, with print and contacts download, offline and even if the website no longer exists. The file's CSP allows only that exact script (by SHA-256 hash) and blocks all network access. Where scripts don't run (e.g. iPhone previews), the page still shows the button and steps below.

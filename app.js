@@ -226,7 +226,7 @@ const $ = id => document.getElementById(id);
  * Browser draft (auto-save)
  *
  * Every change is kept in this browser's localStorage, on this device only.
- * It is never sent anywhere. It stays until the user wipes it or clears
+ * It is never sent anywhere. It stays until the user clears it or clears
  * their browser data.
  * ------------------------------------------------------------------ */
 
@@ -323,7 +323,7 @@ function renderResume() {
     ),
     h('div', { class: 'resume-actions' },
       h('button', { type: 'button', class: 'btn primary', onclick: () => { restoreDraft(d); showEditor(); } }, 'Continue'),
-      h('button', { type: 'button', class: 'btn danger', onclick: openWipeDialog }, 'Wipe from this browser'),
+      h('button', { type: 'button', class: 'btn danger', onclick: openWipeDialog }, 'Clear this draft'),
     ),
   );
   box.hidden = false;
@@ -2234,7 +2234,7 @@ function closeDocument() {
 }
 
 function openWipeDialog() {
-  // Make sure the latest draft is loaded so "Save file, then wipe" has data to save.
+  // Make sure the latest draft is loaded so "Save file, then clear" has data to save.
   if (!state.data) {
     const d = loadDraft();
     if (d) restoreDraft(d);
@@ -2242,9 +2242,12 @@ function openWipeDialog() {
     saveDraftNow();
   }
   const dirty = state.dirty;
-  $('wipe-status').textContent = dirty
-    ? 'Some of your changes are NOT saved to a file yet. If you wipe now, they will be gone for good.'
-    : 'Everything is already saved in a file, so wiping is safe as long as you still have that file.';
+  const empty = !state.data || !SCHEMA.some(sectionCount);
+  $('wipe-status').textContent = !dirty
+    ? (empty ? 'This draft is empty.' : 'Everything in this draft is also in your saved file, so it is safe to clear as long as you still have that file.')
+    : state.protect
+      ? 'Your latest changes are NOT in your saved file yet. If you clear the draft now, those changes will be gone for good.'
+      : 'This draft is NOT saved to a file yet, so it may be your only copy. If you clear it now, it will be gone for good.';
   $('wipe-status').parentElement.className = 'check ' + (dirty ? 'warn' : 'ok');
   $('dlg-wipe').showModal();
 }
@@ -2260,7 +2263,7 @@ function doWipe() {
   $('panel').replaceChildren();
   $('print-view').replaceChildren();
   showHome();
-  toast('Wiped. Nothing is left in this browser.');
+  toast('Draft cleared from this browser. Your saved files are not affected.');
 }
 
 /* ------------------------------------------------------------------ *

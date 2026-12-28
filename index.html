@@ -30,7 +30,7 @@
         <button class="btn" id="btn-history" type="button" title="See or restore earlier versions">History</button>
         <button class="btn primary" id="btn-save" type="button">Save file</button>
         <button class="btn ghost" id="btn-close" type="button" title="Back to the home page. Your draft stays in this browser.">Home</button>
-        <button class="btn danger" id="btn-wipe" type="button" title="Remove everything from this browser">Wipe</button>
+        <button class="btn danger" id="btn-wipe" type="button" title="Remove the draft from this browser. Your saved files are not deleted.">Clear draft</button>
       </nav>
     </header>
 
@@ -51,7 +51,7 @@
         <p class="drop-hint">Already have an Amanah file (<code>.amanah.html</code>)? Open it to read or edit it, or drag it onto this page.</p>
         <p class="assurance">
           🔒 Nothing you type is ever sent to or stored on our server. As you type, it is kept only in
-          this browser on this device, so you can come back later. You can wipe it at any time.
+          this browser on this device, so you can come back later. You can clear it at any time.
         </p>
       </section>
 
@@ -121,7 +121,7 @@
           <li><strong>Locked down.</strong> The page’s security rules tell your browser to block it from sending data to any other website, even if something went wrong in the code.</li>
           <li><strong>Strong encryption.</strong> Files you protect with a passphrase use AES-256, and only the passphrase opens them. Your draft, printed copies and files saved without a passphrase are not encrypted.</li>
           <li><strong>What a web host can see.</strong> As with any website, the company that hosts it can see that the page was visited, with basics such as IP address and country. It never sees what you write.</li>
-          <li><strong>You can leave at any time.</strong> <strong>Wipe</strong> removes everything from this browser. Your saved files open without us, even offline.</li>
+          <li><strong>You can leave at any time.</strong> <strong>Clear draft</strong> removes everything from this browser. It does not delete your saved files, which open without us, even offline.</li>
           <li><strong>You can check all of this.</strong> The code is <a href="https://github.com/usmanthedeveloper/amanah-wasiyyah" target="_blank" rel="noopener noreferrer">open for anyone to read</a>, and the bottom of this page shows how to test it yourself.</li>
         </ul>
       </section>
@@ -134,7 +134,7 @@
             <ul>
               <li><strong>If you forget your passphrase, nobody can recover a protected file, including us.</strong></li>
               <li>This is a companion to an Islamic will, <em>not</em> a replacement for one. In most countries a will must be signed and witnessed to be legally valid.</li>
-              <li>Your draft in this browser is <em>not</em> encrypted. On a shared or work computer, save your file and then use <strong>Wipe</strong> when you are done.</li>
+              <li>Your draft in this browser is <em>not</em> encrypted. On a shared or work computer, save your file and then use <strong>Clear draft</strong> when you are done. Your saved file is not deleted.</li>
               <li>A printed or PDF copy is <em>not</em> encrypted. Keep it somewhere safe.</li>
             </ul>
           </div>
@@ -210,7 +210,7 @@
       <p class="footer-main">
         🔒 <strong>Nothing you type is ever sent anywhere or saved on our server.</strong>
         There is no database and no server storage. Your draft is kept only in this browser, on this device,
-        until you wipe it or clear your browser data.
+        until you clear it or clear your browser data.
       </p>
       <details class="proof">
         <summary>Don’t take our word for it. Check it yourself.</summary>
@@ -376,17 +376,17 @@
     </div>
   </dialog>
 
-  <!-- Wipe dialog -->
+  <!-- Clear draft dialog -->
   <dialog id="dlg-wipe">
     <form method="dialog">
-      <h2>Wipe from this browser?</h2>
-      <p>This removes everything you have entered from this browser and this device. It cannot be undone.</p>
+      <h2>Clear the draft from this browser?</h2>
+      <p><strong>Your saved files are not deleted.</strong> They stay wherever you put them, such as your computer, Google Drive or a USB stick.</p>
+      <p>This removes only the working copy kept in this browser. It cannot be undone.</p>
       <div class="check warn"><p id="wipe-status"></p></div>
-      <p class="muted">Your saved files (for example in Google Drive) are not affected.</p>
       <div class="dlg-actions wrap">
         <button class="btn ghost" type="button" data-close>Cancel</button>
-        <button class="btn danger" value="wipe">Wipe now</button>
-        <button class="btn primary" value="save-then-wipe">Save file, then wipe</button>
+        <button class="btn danger" value="wipe">Clear draft</button>
+        <button class="btn primary" value="save-then-wipe">Save file, then clear</button>
       </div>
     </form>
   </dialog>
