@@ -707,8 +707,8 @@ async function pickFromPhone() {
     if (!picked || !picked.length) return;
     addContacts(picked.map(c => ({
       name: (c.name || [])[0] || '',
-      phone: (c.tel || []).join(', '),
-      email: (c.email || []).join(', '),
+      phone: uniqueNumbers(c.tel || []).join(', '),
+      email: uniqueEmails(c.email || []).join(', '),
       address: (c.address || []).map(formatPickerAddress).filter(Boolean).join('\n'),
     })));
   } catch (ex) {
@@ -724,6 +724,40 @@ function formatPickerAddress(a) {
 }
 
 /** Add people to "People to inform", skipping anyone already listed. */
+/**
+ * One person's numbers without repeats. Phones often hold the same number more
+ * than once (SIM, Google, WhatsApp), written differently: "07700 900101" and
+ * "+44 7700 900101". The +44 form is kept, as it works from any country. Two
+ * numbers with different country codes are never treated as the same.
+ */
+function uniqueNumbers(list) {
+  const parse = text => {
+    const digits = text.replace(/\D/g, '');
+    const abroad = /^\s*\(?(\+|00)/.test(text);
+    return { text, abroad, digits: abroad ? digits.replace(/^00/, '') : digits };
+  };
+  const same = (a, b) => {
+    if (!a.digits || !b.digits) return a.text === b.text;
+    if (a.digits === b.digits) return true;
+    if (a.abroad === b.abroad) return false;
+    const [full, local] = a.abroad ? [a.digits, b.digits.replace(/^0/, '')] : [b.digits, a.digits.replace(/^0/, '')];
+    const code = full.length - local.length; // what is left over must be a country code
+    return local.length >= 7 && code >= 1 && code <= 3 && full.endsWith(local);
+  };
+  const out = [];
+  for (const n of list.map(t => parse(String(t || '').trim())).filter(n => n.text)) {
+    const i = out.findIndex(o => same(o, n));
+    if (i < 0) out.push(n);
+    else if (n.abroad && !out[i].abroad) out[i] = n;
+  }
+  return out.map(n => n.text);
+}
+
+function uniqueEmails(list) {
+  const seen = new Set();
+  return list.map(e => String(e || '').trim()).filter(e => e && !seen.has(e.toLowerCase()) && seen.add(e.toLowerCase()));
+}
+
 function addContacts(people) {
   const list = state.data.contacts;
   const key = p => (String(p.name || '').trim().toLowerCase()) + '|' + String(p.phone || '').replace(/\D/g, '').slice(-9);
@@ -844,8 +878,8 @@ function parseVCards(text) {
   return cards
     .map(c => ({
       name: c.fn || c.n,
-      phone: [...new Set(c.tel)].join(', '),
-      email: [...new Set(c.email)].join(', '),
+      phone: uniqueNumbers(c.tel).join(', '),
+      email: uniqueEmails(c.email).join(', '),
       address: c.adr.join('\n'),
       raw: c.raw.join('\r\n'),
     }))
