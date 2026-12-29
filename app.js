@@ -411,6 +411,7 @@ function showHome() {
 function showEditor() {
   $('reader-view').hidden = true;
   state.help = null;
+  centredTab = null; // a hidden row forgets how far it was scrolled
   $('home').hidden = true;
   $('editor').hidden = false;
   $('actions').hidden = false;
@@ -448,6 +449,23 @@ function renderNav() {
     h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, p.icon),
     h('span', { class: 'nav-label' }, p.title))));
   showUnsaved();
+  centreTab();
+}
+
+/**
+ * On phones the menu is a row that scrolls sideways. Bring the chosen tab to the
+ * middle, so the ones before and after it can be seen. Only when the choice
+ * changes, so a row someone is scrolling by hand is left alone.
+ */
+let centredTab = null;
+function centreTab() {
+  const chosen = state.help || state.current;
+  const row = document.querySelector('.sidebar'), tab = row.querySelector('.nav-item.active');
+  if (!tab || chosen === centredTab || row.scrollWidth <= row.clientWidth) return;
+  const jump = centredTab === null || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  centredTab = chosen;
+  const r = row.getBoundingClientRect(), t = tab.getBoundingClientRect();
+  row.scrollTo({ left: row.scrollLeft + t.left + t.width / 2 - r.left - r.width / 2, behavior: jump ? 'auto' : 'smooth' });
 }
 
 /** Make the save button stand out, in colour and words, while the file is behind. */
