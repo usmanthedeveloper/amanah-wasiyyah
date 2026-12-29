@@ -313,7 +313,7 @@ dialog.wide-dialog { width: min(560px, calc(100vw - 2rem)); }
 .tips { display: grid; gap: .8rem; }
 .tip { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.2rem; }
 .tip h3 { margin: 0 0 .4rem; font-size: 1.05rem; }
-.tip ul { margin: 0; padding-left: 1.2rem; }
+.tip ul, .tip ol { margin: 0; padding-left: 1.3rem; }
 .tip li { margin: .4rem 0; }
 .tip-note { border-left: 5px solid var(--warn-ink); }
 .tip-avoid { border-left: 5px solid var(--danger); }

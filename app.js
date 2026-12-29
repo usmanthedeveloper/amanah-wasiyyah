@@ -467,9 +467,10 @@ const HELP_PAGES = [
   { id: 'how', icon: '📖', title: 'How it works' },
   { id: 'devices', icon: '📱', title: 'What do I need?' },
   { id: 'privacy', icon: '🔒', title: 'Your privacy' },
+  { id: 'storage', icon: '📁', title: 'File storage' },
   { id: 'sources', icon: '📗', title: 'Qur’an and hadith' },
   { id: 'share', icon: '💚', title: 'Share Amanah' },
-].filter(p => !EMBEDDED || p.id === 'tips' || p.id === 'sources' || (p.id === 'share' && siteUrl()));
+].filter(p => !EMBEDDED || ['tips', 'storage', 'sources'].includes(p.id) || (p.id === 'share' && siteUrl()));
 
 function openHelp(id) {
   state.help = id;

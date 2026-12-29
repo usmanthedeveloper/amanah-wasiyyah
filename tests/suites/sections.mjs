@@ -24,5 +24,5 @@ export default async ({ base, cmd, ev, g, ok, nav, save, open }) => {
   await cmd('Emulation.setDeviceMetricsOverride', { width: 430, height: 932, deviceScaleFactor: 1, mobile: true });
   await ev(`state.data=null;S('#btn-close').click();S('#btn-new').click()`);
   const gaps = await g(`[...document.querySelectorAll('.nav-item')].map((_,i)=>{document.querySelectorAll('.nav-item')[i].click();window.scrollTo(0,0);return Math.round(S('#panel h1').getBoundingClientRect().top-S('#section-nav').getBoundingClientRect().bottom)})`);
-  ok('phone: no gap above the heading on any page', gaps.length === 21 && gaps.every(x => x > 0 && x < 45));
+  ok('phone: no gap above the heading on any page', gaps.length === 22 && gaps.every(x => x > 0 && x < 45));
 };
