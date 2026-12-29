@@ -2473,12 +2473,13 @@ $('btn-toggle-pass').addEventListener('click', () => {
   $('btn-toggle-pass').textContent = show ? 'Hide' : 'Show';
 });
 $('btn-generate').addEventListener('click', () => {
-  const p = generatePassphrase();
-  $('save-pass').value = $('save-pass2').value = p;
+  // Only the first box: typing it again shows they have seen it and written it down.
+  $('save-pass').value = generatePassphrase();
+  $('save-pass2').value = '';
   $('save-pass').type = $('save-pass2').type = 'text';
   $('btn-toggle-pass').textContent = 'Hide';
   updateStrength();
-  $('save-error').textContent = 'Write this passphrase down now and keep it safe.';
+  $('save-error').textContent = 'Write this passphrase down now and keep it safe. Then type it again under “Repeat passphrase”.';
 });
 
 wireShare($('home'));

@@ -22,4 +22,11 @@ export default async ({ base, ev, g, until, ok, nav, nat, natv, save, open, rd }
  await open('q.html',null);d=await dlg();ok('opened unprotected: starts on Don\'t protect',d.mode==='plain'&&!d.same&&d.warn);await cancel();
  await open('p3.html','second-pass');await ev(`S('#btn-close').click()`);ok('Home forgets passphrase',await g('state.passphrase===null'));
  await ev(`S('#btn-new').click()`);d=await dlg();ok('new document does not inherit protection',d.mode==='encrypt'&&!d.same&&!d.again);
+ // A suggested passphrase has to be typed again, so nobody saves one they never wrote down.
+ await ev(`S('#btn-save').click();S('input[name=protect][value=encrypt]').click();S('#save-pass2').value='left over';S('#btn-generate').click()`);
+ ok('suggest fills only the first box, where it can be read',await g(`S('#save-pass').value.length>=12&&S('#save-pass').type==='text'&&S('#save-pass2').value===''&&/type it again/.test(S('#save-error').textContent)`));
+ await ev(`window.lastBlob=null;S('#btn-do-save').click()`);await until(`/match|same/i.test(S('#save-error').textContent)`);
+ ok('cannot save until it is typed again',await g(`!lastBlob&&S('#dlg-save').open&&S('#save-error').textContent!==''`));
+ await ev(`S('#save-pass2').value=S('#save-pass').value;S('#btn-do-save').click()`);await until(`!S('#dlg-save').open`);
+ ok('then it saves',await g(`!!lastBlob`));
 };
