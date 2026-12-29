@@ -2482,7 +2482,15 @@ $('form-open').addEventListener('submit', doOpen);
 document.querySelectorAll('[data-close]').forEach(b =>
   b.addEventListener('click', () => b.closest('dialog').close()));
 $('save-pass').addEventListener('input', () => { updateStrength(); updateMatch(true); });
-$('save-pass2').addEventListener('input', () => updateMatch());
+let repeatLength = 0;
+$('save-pass2').addEventListener('focus', e => { repeatLength = e.target.value.length; });
+$('save-pass2').addEventListener('input', e => {
+  // Several letters at once means pasted or filled in, not typed, so it is already finished.
+  // (Phone keyboards do not always say that it was a paste.)
+  const added = e.target.value.length - repeatLength;
+  repeatLength = e.target.value.length;
+  updateMatch(added > 1 || /^insertFrom(Paste|Drop)/.test(e.inputType || ''));
+});
 $('save-pass2').addEventListener('change', () => updateMatch(true)); // left the box
 document.querySelectorAll('input[name="protect"]').forEach(r => r.addEventListener('change', updateSaveMode));
 $('btn-toggle-pass').addEventListener('click', () => {

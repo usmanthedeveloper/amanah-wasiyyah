@@ -33,9 +33,11 @@ export default async ({ base, ev, g, until, ok, nav, nat, natv, save, open, rd }
  await ev(`S('#btn-save').click();S('input[name=protect][value=encrypt]').click()`);
  const say=()=>g(`S('#pass-match').textContent`), type=(id,v)=>ev(`setv(S('${id}'),'${v}')`);
  await type('#save-pass','green-river');ok('nothing said before the second box is used',await say()==='');
- await type('#save-pass2','green');ok('right so far: not called wrong yet',await say()==='');
+ for(const n of [1,2,3,4,5])await type('#save-pass2','green'.slice(0,n));ok('right so far: not called wrong yet',await say()==='');
  await type('#save-pass2','greet');ok('wrong letter: says so at once',(await say()).includes('do not match'));
  await type('#save-pass2','green-river');ok('finished and right: says they match',(await say()).includes('✓'));
+ await type('#save-pass2','');await type('#save-pass2','green');ok('part of it pasted: says so without leaving the box',(await say()).includes('do not match'));
+ await type('#save-pass2','green-river');ok('all of it pasted: says they match',(await say()).includes('✓'));
  await type('#save-pass2','green-riv');await ev(`S('#save-pass2').dispatchEvent(new Event('change'))`);ok('left the box too early: says so',(await say()).includes('do not match'));
  await type('#save-pass2','green-river');await type('#save-pass','green-river2');ok('first box changed afterwards: says so',(await say()).includes('do not match'));
  await ev(`S('#btn-generate').click()`);ok('suggesting again clears it',await say()==='');
