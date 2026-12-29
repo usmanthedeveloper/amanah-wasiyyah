@@ -32,7 +32,7 @@
         <button class="btn" id="btn-history" type="button" title="See or restore earlier versions">History</button>
         <button class="btn primary" id="btn-save" type="button">Save file</button>
         <button class="btn ghost" id="btn-close" type="button" title="Back to the home page. Your draft stays in this browser.">Home</button>
-        <button class="btn danger" data-site-only id="btn-wipe" type="button" title="Remove the draft from this browser. Your saved files are not deleted.">Clear draft</button>
+        <button class="btn danger" data-site-only id="btn-wipe" type="button" title="Finish and remove your information from this browser. Your saved files are not deleted.">Close file</button>
       </nav>
     </header>
 
@@ -53,7 +53,7 @@
         <p class="drop-hint">Already have an Amanah file (<code>.amanah.html</code>)? Open it to read or edit it, or drag it onto this page.</p>
         <p class="assurance">
           🔒 Nothing you type is ever sent to or stored on our server. As you type, it is kept only in
-          this browser on this device, so you can come back later. You can clear it at any time.
+          this browser on this device, so you can come back later. Choose “Close file” when you finish to remove it.
         </p>
       </section>
 
@@ -123,7 +123,7 @@
           <li><strong>Locked down.</strong> The page’s security rules tell your browser to block it from sending data to any other website, even if something went wrong in the code.</li>
           <li><strong>Strong encryption.</strong> Files you protect with a passphrase use AES-256, and only the passphrase opens them. Your draft, printed copies and files saved without a passphrase are not encrypted.</li>
           <li><strong>What a web host can see.</strong> As with any website, the company that hosts it can see that the page was visited, with basics such as IP address and country. It never sees what you write.</li>
-          <li><strong>You can leave at any time.</strong> <strong>Clear draft</strong> removes everything from this browser. It does not delete your saved files. On a computer they open without us, even offline. On an iPhone, a file with a passphrase usually needs this website.</li>
+          <li><strong>You can leave at any time.</strong> <strong>Close file</strong> removes everything from this browser, a bit like logging out. It does not delete your saved files. On a computer they open without us, even offline. On an iPhone, a file with a passphrase usually needs this website.</li>
           <li><strong>You can check all of this.</strong> The code is <a href="https://github.com/usmanthedeveloper/amanah-wasiyyah" target="_blank" rel="noopener noreferrer">open for anyone to read</a>, and the bottom of this page shows how to test it yourself.</li>
         </ul>
       </section>
@@ -145,9 +145,19 @@
           <div class="tip">
             <h3>🔄 When you change something</h3>
             <ul>
-              <li><strong>On a phone:</strong> saving downloads a new file. Upload it to the folder, check it opens, then delete the old one.</li>
+              <li><strong>On a phone:</strong> if it offers to update the same file, choose that. Otherwise saving downloads a new file: upload it to the folder, check it opens, then delete the old one.</li>
               <li><strong>On a computer:</strong> do the same. If the folder is synced to your computer, Chrome and Edge can save straight over the file inside it.</li>
               <li><strong>Leave only one file in the folder</strong>, so there is never a question of which to open. Earlier versions are kept inside the file itself.</li>
+            </ul>
+          </div>
+          <div class="tip">
+            <h3>📱 Opening your file on a phone</h3>
+            <p>Tap <strong>Open file</strong> on this site. Your phone shows its own file chooser, with files on the phone and usually your cloud apps too.</p>
+            <ul>
+              <li><strong>Android:</strong> tap the ☰ menu in the chooser to switch between Downloads, Drive, OneDrive and others.</li>
+              <li><strong>iPhone:</strong> tap <strong>Choose File</strong> if asked, then <strong>Browse</strong>. Pick iCloud Drive, On My iPhone or another app.</li>
+              <li><strong>Cloud app not listed?</strong> Install it and sign in first. On an iPhone, also open the <strong>Files</strong> app, tap <strong>Browse</strong>, then <strong>⋯</strong> and <strong>Edit</strong>, and turn it on.</li>
+              <li><strong>Still not there?</strong> Download the file in the cloud app, then open it from your phone’s Downloads.</li>
             </ul>
           </div>
           <div class="tip">
@@ -225,7 +235,7 @@
             <ul>
               <li><strong>If you forget your passphrase, nobody can recover a protected file, including us.</strong></li>
               <li>This is a companion to an Islamic will, <em>not</em> a replacement for one. In most countries a will must be signed and witnessed to be legally valid.</li>
-              <li data-site-only>Your draft in this browser is <em>not</em> encrypted. On a shared or work computer, save your file and then use <strong>Clear draft</strong> when you are done. Your saved file is not deleted.</li>
+              <li data-site-only>Your draft in this browser is <em>not</em> encrypted. On a shared or work computer, save your file and choose <strong>Close file</strong> when you are done, like logging out. Just closing the tab leaves the draft there. Check the Downloads folder too.</li>
               <li>A printed or PDF copy is <em>not</em> encrypted. Keep it somewhere safe.</li>
             </ul>
           </div>
@@ -388,7 +398,7 @@
       <p class="footer-main" data-site-only>
         🔒 <strong>Nothing you type is ever sent anywhere or saved on our server.</strong>
         There is no database and no server storage. Your draft is kept only in this browser, on this device,
-        until you clear it or clear your browser data.
+        until you choose “Close file” or clear your browser data.
       </p>
       <details class="proof" data-site-only>
         <summary>Don’t take our word for it. Check it yourself.</summary>
@@ -419,6 +429,15 @@
     <form method="dialog" id="form-save">
       <h2>Save file</h2>
       <p class="muted" id="save-intro"></p>
+      <div class="iphone-note" id="save-iphone" hidden>
+        <strong>📱 On your iPhone or iPad</strong>
+        <ol>
+          <li>Tap <strong>Download</strong> when it asks.</li>
+          <li>Find the file in the <strong>Files</strong> app, under <strong>Downloads</strong>.</li>
+          <li id="save-iphone-old"></li>
+        </ol>
+        <small>If nothing downloads, open this site in Safari and try again.</small>
+      </div>
 
       <div class="choices" role="radiogroup" aria-label="Protection">
         <label class="choice" id="choice-same" hidden>
@@ -554,17 +573,18 @@
     </div>
   </dialog>
 
-  <!-- Clear draft dialog -->
+  <!-- Close file dialog -->
   <dialog id="dlg-wipe">
     <form method="dialog">
-      <h2>Clear the draft from this browser?</h2>
-      <p><strong>Your saved files are not deleted.</strong> They stay wherever you put them, such as your computer, Google Drive or a USB stick.</p>
-      <p>This removes only the working copy kept in this browser. It cannot be undone.</p>
+      <h2>Close this file?</h2>
+      <p>This is like logging out. Your information is removed from this browser, so the next person to use it cannot see it.</p>
       <div class="check warn"><p id="wipe-status"></p></div>
+      <p><strong>Your saved files are not deleted.</strong> To carry on later, open your saved file.</p>
+      <p class="muted small-print">On a shared computer, check that your file is not left in the Downloads folder.</p>
       <div class="dlg-actions wrap">
         <button class="btn ghost" type="button" data-close>Cancel</button>
-        <button class="btn danger" value="wipe">Clear draft</button>
-        <button class="btn primary" value="save-then-wipe">Save file, then clear</button>
+        <button class="btn danger" value="wipe" id="wipe-go">Close file</button>
+        <button class="btn primary" value="save-then-wipe" id="wipe-save">Save, then close</button>
       </div>
     </form>
   </dialog>

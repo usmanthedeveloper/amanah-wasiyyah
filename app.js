@@ -391,7 +391,7 @@ function renderResume() {
     ),
     h('div', { class: 'resume-actions' },
       h('button', { type: 'button', class: 'btn primary', onclick: () => { restoreDraft(d); showEditor(); } }, 'Continue'),
-      h('button', { type: 'button', class: 'btn danger', onclick: openWipeDialog }, 'Clear this draft'),
+      h('button', { type: 'button', class: 'btn danger', onclick: openWipeDialog }, 'Close file'),
     ),
   );
   box.hidden = false;
@@ -1510,6 +1510,11 @@ function updateSaveMode() {
   $('save-error').textContent = '';
 }
 
+/** iPhones and iPads, whose browsers can only download. iPads describe themselves as a Mac, but have a touch screen. */
+function onAppleTouch() {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+}
+
 function openSaveDialog() {
   // Start from how the open file is already protected, so saving again is one click.
   const known = !!state.passphrase;
@@ -1532,7 +1537,11 @@ function openSaveDialog() {
     ? `This updates “${state.fileHandle.name}”. To leave it as it is, save as a new file instead.`
     : EMBEDDED && canUpdateFiles()
       ? 'Next, choose where to save. Pick this same file to replace it, or a new name to make a copy.'
-    : 'You will get one .amanah.html file. It opens in any browser. Keep it in Google Drive, Dropbox, on a USB stick, or send it on WhatsApp.';
+    : 'You will get one .amanah.html file. It opens in any browser. Keep it somewhere safe, such as Google Drive, Dropbox or a USB stick.';
+  $('save-iphone').hidden = !onAppleTouch() || canUpdateFiles();
+  $('save-iphone-old').textContent = state.saved
+    ? 'Move it to where you keep your main file, then delete the old one. An iPhone or iPad cannot update the old file for you.'
+    : 'Move it to where you want to keep it, such as iCloud Drive or Google Drive.';
   setSaveBusy(null);
   const earlier = historyForSave().length;
   $('save-history-area').hidden = !earlier;
@@ -1597,7 +1606,8 @@ function downloadHtml(html) {
   document.body.append(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  // iPhones ask before downloading, so leave plenty of time to answer.
+  setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
 }
 
 /** Inside a saved file, the first save suggests that file's own name so it can be replaced. */
@@ -2299,7 +2309,7 @@ function closeDocument() {
 }
 
 function openWipeDialog() {
-  // Make sure the latest draft is loaded so "Save file, then clear" has data to save.
+  // Make sure the latest draft is loaded so "Save, then close" has data to save.
   if (!state.data) {
     const d = loadDraft();
     if (d) restoreDraft(d);
@@ -2309,11 +2319,15 @@ function openWipeDialog() {
   const dirty = state.dirty;
   const empty = !state.data || !SCHEMA.some(sectionCount);
   $('wipe-status').textContent = !dirty
-    ? (empty ? 'This draft is empty.' : 'Everything in this draft is also in your saved file, so it is safe to clear as long as you still have that file.')
+    ? (empty ? 'There is nothing written here yet.' : 'Everything is saved in your file, so it is safe to close as long as you still have that file.')
     : state.protect
-      ? 'Your latest changes are NOT in your saved file yet. If you clear the draft now, those changes will be gone for good.'
-      : 'This draft is NOT saved to a file yet, so it may be your only copy. If you clear it now, it will be gone for good.';
+      ? 'Your latest changes are NOT in your saved file yet. If you close without saving, those changes will be gone for good.'
+      : 'This is NOT saved to a file yet, so it may be your only copy. If you close without saving, it will be gone for good.';
   $('wipe-status').parentElement.className = 'check ' + (dirty ? 'warn' : 'ok');
+  // Offer saving only when there is something to save, and name the risky choice plainly.
+  $('wipe-save').hidden = !dirty;
+  $('wipe-go').textContent = dirty ? 'Close without saving' : 'Close file';
+  $('wipe-go').className = 'btn ' + (dirty ? 'danger' : 'primary');
   $('dlg-wipe').showModal();
 }
 
@@ -2328,7 +2342,7 @@ function doWipe() {
   $('panel').replaceChildren();
   $('print-view').replaceChildren();
   showHome();
-  toast('Draft cleared from this browser. Your saved files are not affected.');
+  toast('File closed and removed from this browser. To carry on, open your saved file.');
 }
 
 /* ------------------------------------------------------------------ *
