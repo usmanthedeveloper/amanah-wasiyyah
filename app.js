@@ -232,6 +232,7 @@ const state = {
   fileHash: null,  // its contents when last read or written, to notice changes made elsewhere
   saved: null,     // last saved version (see Version history)
   history: [],     // versions before that one
+  dates: {},       // when each section was last changed: { debts: '2026-01-31T…' }
 };
 
 function emptyData() {
@@ -320,6 +321,7 @@ function saveDraftNow() {
       protect: state.protect,
       saved: state.saved,
       history: state.history,
+      dates: state.dates,
     }));
     setDraftError(false);
   } catch (e) {
@@ -362,7 +364,7 @@ function wipeDraft() {
 
 function restoreDraft(d) {
   state.data = normaliseData(d.data);
-  setHistory(d.saved, d.history);
+  setHistory(d.saved, d.history, d.dates);
   setProtection(d.protect === 'plain' || d.protect === 'encrypt' ? d.protect : null, null);
   setFile(null);
   state.current = SCHEMA.some(s => s.id === d.current) ? d.current : 'me';
@@ -419,26 +421,62 @@ function showEditor() {
   renderPanel();
 }
 
+/** Whether anything has been written in a list entry ("kind" is only the size of its box). */
+function hasText(item) {
+  return Object.entries(item).some(([k, v]) => k !== 'kind' && String(v || '').trim());
+}
+
 function sectionCount(s) {
   const v = state.data[s.id];
-  if (s.repeat) return v.length;
+  if (s.repeat) return v.filter(hasText).length;
   return Object.values(v).filter(x => String(x || '').trim()).length;
+}
+
+/** A soft tick beside a section with something in it. It means "something is here", never "finished". */
+function navTick(s) {
+  const n = sectionCount(s);
+  if (!n) return null;
+  return h('span', { class: 'nav-count', role: 'img', 'aria-label': s.repeat ? `, ${n} added` : ', something added' }, s.repeat ? `✓ ${n}` : '✓');
+}
+
+/** Note that a section has just changed, and show it in the menu and on the page. */
+function touch(id) {
+  state.dates[id] = new Date().toISOString();
+  markDirty();
+  showProgress(id);
+}
+
+function showProgress(id) {
+  const s = SCHEMA.find(x => x.id === id);
+  const tab = $('section-nav').querySelector(`[data-section="${id}"]`);
+  if (tab) {
+    tab.querySelector('.nav-count')?.remove();
+    tab.append(navTick(s) || '');
+  }
+  if (id !== state.current || state.help || !$('section-date')) return;
+  const when = sectionCount(s) ? state.dates[id] : null;
+  $('section-date').hidden = !when;
+  $('section-date').textContent = when ? 'Last updated ' + dayName(when) : '';
+}
+
+function dayName(iso) {
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 function renderNav() {
   const nav = $('section-nav');
   nav.replaceChildren(...SCHEMA.map(s => {
-    const n = sectionCount(s);
     const active = s.id === state.current && !state.help;
     return h('button', {
       type: 'button',
       class: 'nav-item' + (active ? ' active' : ''),
+      'data-section': s.id,
       'aria-current': active ? 'page' : null,
       onclick: () => go(s.id),
     },
       h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, s.icon),
       h('span', { class: 'nav-label' }, s.title),
-      n ? h('span', { class: 'nav-count' }, n) : null,
+      navTick(s),
     );
   }), h('div', { class: 'nav-heading' }, 'Help and advice'), ...HELP_PAGES.map(p => h('button', {
     type: 'button',
@@ -586,7 +624,7 @@ function renderPanel() {
   const checkBox = h('div', { class: 'check', role: 'status' });
 
   const changed = () => {
-    markDirty();
+    touch(s.id);
     if (s.check) s.check(state.data[s.id], checkBox);
   };
 
@@ -612,7 +650,7 @@ function renderPanel() {
           h('button', {
             type: 'button', class: 'btn small danger',
             onclick: () => {
-              if (confirm(`Remove this ${s.itemName}?`)) { list.splice(i, 1); markDirty(); renderPanel(); renderNav(); }
+              if (confirm(`Remove this ${s.itemName}?`)) { list.splice(i, 1); if (hasText(item)) touch(s.id); else markDirty(); renderPanel(); renderNav(); }
             },
           }, 'Remove'),
         ),
@@ -636,6 +674,7 @@ function renderPanel() {
   panel.replaceChildren(
     h('h1', {}, h('span', { 'aria-hidden': 'true' }, s.icon + ' '), s.title),
     h('p', { class: 'intro' }, s.intro),
+    h('p', { class: 'section-date', id: 'section-date', hidden: true }),
     checkBox,
     ...body,
     h('div', { class: 'pager' },
@@ -645,11 +684,12 @@ function renderPanel() {
     ),
   );
   if (s.check) s.check(state.data[s.id], checkBox);
+  showProgress(s.id);
 }
 
 function go(id) { state.current = id; state.help = null; renderNav(); renderPanel(); saveDraft(); window.scrollTo(0, 0); }
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
-function move(list, i, d) { [list[i + d], list[i]] = [list[i], list[i + d]]; markDirty(); renderPanel(); }
+function move(list, i, d) { [list[i + d], list[i]] = [list[i], list[i + d]]; touch(state.current); renderPanel(); }
 function focusLastCard() {
   const cards = $('panel').querySelectorAll('fieldset.card');
   const last = cards[cards.length - 1];
@@ -813,7 +853,7 @@ function addContacts(people) {
     list.push({ name: p.name || '', phone: p.phone || '', email: p.email || '', address: p.address || '' });
     added++;
   }
-  markDirty();
+  if (added) touch('contacts'); else markDirty();
   renderPanel();
   renderNav();
   toast(added
@@ -1306,9 +1346,32 @@ function normaliseHistory(list) {
   return Array.isArray(list) ? list.map(normaliseVersion).filter(Boolean).slice(-MAX_HISTORY) : [];
 }
 
-function setHistory(saved, history) {
+function setHistory(saved, history, dates) {
   state.saved = normaliseVersion(saved);
   state.history = normaliseHistory(history);
+  state.dates = { ...datesFromVersions([...state.history, state.saved]), ...normaliseDates(dates) };
+}
+
+function normaliseDates(dates) {
+  if (!dates || typeof dates !== 'object') return {};
+  return Object.fromEntries(Object.entries(dates).filter(([k, v]) => k !== '__proto__' && typeof v === 'string' && !Number.isNaN(Date.parse(v))));
+}
+
+/** Files saved before dates were kept: work out what the saved versions can tell us, and leave the rest blank. */
+function datesFromVersions(versions) {
+  const dates = {};
+  versions.forEach((v, i) => {
+    const before = versions[i - 1];
+    if (!before || !v) return;
+    for (const s of SCHEMA) if (sectionText(s, before.data) !== sectionText(s, v.data)) dates[s.id] = v.savedAt;
+  });
+  return normaliseDates(dates);
+}
+
+/** What is written in a section, for telling whether it changed. */
+function sectionText(s, data) {
+  const items = s.repeat ? data[s.id] : [data[s.id]];
+  return JSON.stringify(items.map(item => s.fields.map(f => String(item[f.k] ?? '').trim())).filter(values => values.some(Boolean)));
 }
 
 /** Plain-language list of what differs between two versions. Empty if nothing does. */
@@ -1503,8 +1566,9 @@ function restoreVersion(v) {
   if (changedSinceSave().length || (!state.saved && state.dirty)) {
     if (!confirm('Your latest changes are not saved to a file yet. Restoring will replace them. Continue?')) return;
   }
-  const contactsFile = state.data.contactsFile;
+  const contactsFile = state.data.contactsFile, before = state.data;
   state.data = normaliseData(snapshot(v.data));
+  for (const s of SCHEMA) if (sectionText(s, before) !== sectionText(s, state.data)) state.dates[s.id] = new Date().toISOString();
   if (contactsFile) state.data.contactsFile = contactsFile;
   $('dlg-history').close();
   markDirty();
@@ -1730,7 +1794,7 @@ async function doSave(e, copy = false) {
     const passphrase = mode === 'same' ? state.passphrase : p1;
     const savedAt = new Date().toISOString();
     const history = historyForSave();
-    const payload = { savedAt, data: state.data };
+    const payload = { savedAt, data: state.data, dates: state.dates };
     const withHistory = $('save-history').checked;
     if (history.length && withHistory) payload.history = history;
     const file = encrypt ? await encryptData(payload, passphrase) : plainFile(payload);
@@ -1755,7 +1819,7 @@ async function doSave(e, copy = false) {
     if (!copy) {
       state.dirty = false;
       if (EMBEDDED) embeddedFile = file;
-      setHistory({ savedAt, data: state.data }, history);
+      setHistory({ savedAt, data: state.data }, history, state.dates);
       if (encrypt) setProtection('encrypt', passphrase);
       else if (updated || !state.passphrase) setProtection('plain', null);
       // else: one unprotected download must not unprotect later saves
@@ -1882,7 +1946,7 @@ async function doOpen(e) {
 /** passphrase is null for a file that was not protected. */
 function loadPayload(payload, passphrase, source) {
   state.data = normaliseData(payload.data);
-  setHistory({ savedAt: payload.savedAt, data: state.data }, payload.history);
+  setHistory({ savedAt: payload.savedAt, data: state.data }, payload.history, payload.dates);
   setProtection(passphrase ? 'encrypt' : 'plain', passphrase);
   setFile(source?.handle, source?.hash);
   state.current = 'me';
