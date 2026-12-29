@@ -232,6 +232,7 @@ const state = {
   fileHash: null,  // its contents when last read or written, to notice changes made elsewhere
   saved: null,     // last saved version (see Version history)
   history: [],     // versions before that one
+  zone: '',        // time zone for showing last updated and last saved times, such as 'Asia/Karachi'. Empty means this device's own
   dates: {},       // when each section was last changed, in UTC: { debts: '2026-01-31T…' }
 };
 
@@ -322,6 +323,7 @@ function saveDraftNow() {
       saved: state.saved,
       history: state.history,
       dates: state.dates,
+      zone: state.zone,
     }));
     setDraftError(false);
   } catch (e) {
@@ -365,6 +367,7 @@ function wipeDraft() {
 function restoreDraft(d) {
   state.data = normaliseData(d.data);
   setHistory(d.saved, d.history, d.dates);
+  state.zone = knownZone(d.zone);
   setProtection(d.protect === 'plain' || d.protect === 'encrypt' ? d.protect : null, null);
   setFile(null);
   state.current = SCHEMA.some(s => s.id === d.current) ? d.current : 'me';
@@ -384,7 +387,7 @@ function renderResume() {
   $('btn-new').classList.toggle('primary', !d); // with a draft, "Continue" is the main action
   if (!d) { box.hidden = true; box.replaceChildren(); return; }
   const name = d.data?.me?.fullName;
-  const when = d.updatedAt ? new Date(d.updatedAt).toLocaleString() : '';
+  const when = d.updatedAt ? showTime(d.updatedAt, {}, knownZone(d.zone)) : '';
   box.replaceChildren(
     h('div', { class: 'resume-text' },
       h('strong', {}, name ? `Welcome back. Your draft for ${name} is saved in this browser.` : 'You have a draft saved in this browser.'),
@@ -407,6 +410,7 @@ function showHome() {
   $('home').hidden = false;
   $('editor').hidden = true;
   $('actions').hidden = true;
+  $('zone-row').hidden = true;
   renderResume();
 }
 
@@ -417,6 +421,7 @@ function showEditor() {
   $('home').hidden = true;
   $('editor').hidden = false;
   $('actions').hidden = false;
+  renderZone();
   renderNav();
   renderPanel();
 }
@@ -456,12 +461,183 @@ function showProgress(id) {
   if (id !== state.current || state.help || !$('section-date')) return;
   const when = sectionCount(s) ? state.dates[id] : null;
   $('section-date').hidden = !when;
-  $('section-date').textContent = when ? 'Last updated ' + localTime(when) : '';
+  $('section-date').textContent = when ? 'Last updated ' + showTime(when, { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 }
 
-/** Times are kept in UTC and shown in the reader's own time zone. */
-function localTime(iso) {
-  return new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+/* ---- Last updated and last saved times: always kept in UTC, and shown in the chosen time zone or else this device's own ---- */
+
+function knownZone(zone) {
+  if (!zone || typeof zone !== 'string') return '';
+  try { new Intl.DateTimeFormat(undefined, { timeZone: zone }); return zone; } catch { return ''; }
+}
+
+/** A chosen zone is named beside the time, so nobody has to guess which one it is. */
+function showTime(when, options = {}, zone = state.zone) {
+  return new Date(when).toLocaleString(undefined, zone ? { timeZoneName: 'short', ...options, timeZone: zone } : options);
+}
+
+/** Every country and its time zones. The country names come from the browser. */
+const COUNTRY_ZONES =
+  'AD Europe/Andorra;AE Asia/Dubai;AF Asia/Kabul;AG America/Antigua;AI America/Anguilla;AL Europe/Tirane;AM Asia/Yerevan;AO Africa/Luanda;' +
+  'AQ Antarctica/Casey Antarctica/Davis Antarctica/DumontDUrville Antarctica/Mawson Antarctica/McMurdo Antarctica/Palmer Antarctica/Rothera Antarctica/Syowa Antarctica/Troll Antarctica/Vostok;' +
+  'AR America/Argentina/La_Rioja America/Argentina/Rio_Gallegos America/Argentina/Salta America/Argentina/San_Juan America/Argentina/San_Luis America/Argentina/Tucuman America/Argentina/Ushuaia America/Buenos_Aires America/Catamarca America/Cordoba America/Jujuy America/Mendoza;' +
+  'AS Pacific/Pago_Pago;AT Europe/Vienna;' +
+  'AU Antarctica/Macquarie Australia/Adelaide Australia/Brisbane Australia/Broken_Hill Australia/Darwin Australia/Eucla Australia/Hobart Australia/Lindeman Australia/Lord_Howe Australia/Melbourne Australia/Perth Australia/Sydney;' +
+  'AW America/Aruba;AX Europe/Mariehamn;AZ Asia/Baku;BA Europe/Sarajevo;BB America/Barbados;BD Asia/Dhaka;BE Europe/Brussels;BF Africa/Ouagadougou;' +
+  'BG Europe/Sofia;BH Asia/Bahrain;BI Africa/Bujumbura;BJ Africa/Porto-Novo;BL America/St_Barthelemy;BM Atlantic/Bermuda;BN Asia/Brunei;' +
+  'BO America/La_Paz;BQ America/Kralendijk;' +
+  'BR America/Araguaina America/Bahia America/Belem America/Boa_Vista America/Campo_Grande America/Cuiaba America/Eirunepe America/Fortaleza America/Maceio America/Manaus America/Noronha America/Porto_Velho America/Recife America/Rio_Branco America/Santarem America/Sao_Paulo;' +
+  'BS America/Nassau;BT Asia/Thimphu;BW Africa/Gaborone;BY Europe/Minsk;BZ America/Belize;' +
+  'CA America/Blanc-Sablon America/Cambridge_Bay America/Coral_Harbour America/Creston America/Dawson America/Dawson_Creek America/Edmonton America/Fort_Nelson America/Glace_Bay America/Goose_Bay America/Halifax America/Inuvik America/Iqaluit America/Moncton America/Rankin_Inlet America/Regina America/Resolute America/St_Johns America/Swift_Current America/Toronto America/Vancouver America/Whitehorse America/Winnipeg;' +
+  'CC Indian/Cocos;CD Africa/Kinshasa Africa/Lubumbashi;CF Africa/Bangui;CG Africa/Brazzaville;CH Europe/Zurich;CI Africa/Abidjan;CK Pacific/Rarotonga;' +
+  'CL America/Coyhaique America/Punta_Arenas America/Santiago Pacific/Easter;CM Africa/Douala;CN Asia/Shanghai Asia/Urumqi;CO America/Bogota;' +
+  'CR America/Costa_Rica;CU America/Havana;CV Atlantic/Cape_Verde;CW America/Curacao;CX Indian/Christmas;CY Asia/Famagusta Asia/Nicosia;' +
+  'CZ Europe/Prague;DE Europe/Berlin Europe/Busingen;DJ Africa/Djibouti;DK Europe/Copenhagen;DM America/Dominica;DO America/Santo_Domingo;' +
+  'DZ Africa/Algiers;EC America/Guayaquil Pacific/Galapagos;EE Europe/Tallinn;EG Africa/Cairo;EH Africa/El_Aaiun;ER Africa/Asmara;' +
+  'ES Africa/Ceuta Atlantic/Canary Europe/Madrid;ET Africa/Addis_Ababa;FI Europe/Helsinki;FJ Pacific/Fiji;FK Atlantic/Stanley;' +
+  'FM Pacific/Kosrae Pacific/Pohnpei Pacific/Chuuk;FO Atlantic/Faroe;FR Europe/Paris;GA Africa/Libreville;GB Europe/London;GD America/Grenada;' +
+  'GE Asia/Tbilisi;GF America/Cayenne;GG Europe/Guernsey;GH Africa/Accra;GI Europe/Gibraltar;' +
+  'GL America/Danmarkshavn America/Godthab America/Scoresbysund America/Thule;GM Africa/Banjul;GN Africa/Conakry;GP America/Guadeloupe;' +
+  'GQ Africa/Malabo;GR Europe/Athens;GS Atlantic/South_Georgia;GT America/Guatemala;GU Pacific/Guam;GW Africa/Bissau;GY America/Guyana;' +
+  'HK Asia/Hong_Kong;HN America/Tegucigalpa;HR Europe/Zagreb;HT America/Port-au-Prince;HU Europe/Budapest;' +
+  'ID Asia/Jakarta Asia/Jayapura Asia/Makassar Asia/Pontianak;IE Europe/Dublin;IL Asia/Jerusalem;IM Europe/Isle_of_Man;IN Asia/Kolkata;' +
+  'IO Indian/Chagos;IQ Asia/Baghdad;IR Asia/Tehran;IS Atlantic/Reykjavik;IT Europe/Rome;JE Europe/Jersey;JM America/Jamaica;JO Asia/Amman;' +
+  'JP Asia/Tokyo;KE Africa/Nairobi;KG Asia/Bishkek;KH Asia/Phnom_Penh;KI Pacific/Enderbury Pacific/Kiritimati Pacific/Tarawa;KM Indian/Comoro;' +
+  'KN America/St_Kitts;KP Asia/Pyongyang;KR Asia/Seoul;KW Asia/Kuwait;KY America/Cayman;' +
+  'KZ Asia/Almaty Asia/Aqtau Asia/Aqtobe Asia/Atyrau Asia/Oral Asia/Qostanay Asia/Qyzylorda;LA Asia/Vientiane;LB Asia/Beirut;LC America/St_Lucia;' +
+  'LI Europe/Vaduz;LK Asia/Colombo;LR Africa/Monrovia;LS Africa/Maseru;LT Europe/Vilnius;LU Europe/Luxembourg;LV Europe/Riga;LY Africa/Tripoli;' +
+  'MA Africa/Casablanca;MC Europe/Monaco;MD Europe/Chisinau;ME Europe/Podgorica;MF America/Marigot;MG Indian/Antananarivo;' +
+  'MH Pacific/Kwajalein Pacific/Majuro;MK Europe/Skopje;ML Africa/Bamako;MM Asia/Yangon;MN Asia/Hovd Asia/Ulaanbaatar;MO Asia/Macau;MP Pacific/Saipan;' +
+  'MQ America/Martinique;MR Africa/Nouakchott;MS America/Montserrat;MT Europe/Malta;MU Indian/Mauritius;MV Indian/Maldives;MW Africa/Blantyre;' +
+  'MX America/Bahia_Banderas America/Cancun America/Chihuahua America/Ciudad_Juarez America/Hermosillo America/Matamoros America/Mazatlan America/Merida America/Mexico_City America/Monterrey America/Ojinaga America/Tijuana;' +
+  'MY Asia/Kuala_Lumpur Asia/Kuching;MZ Africa/Maputo;NA Africa/Windhoek;NC Pacific/Noumea;NE Africa/Niamey;NF Pacific/Norfolk;NG Africa/Lagos;' +
+  'NI America/Managua;NL Europe/Amsterdam;NO Europe/Oslo;NP Asia/Kathmandu;NR Pacific/Nauru;NU Pacific/Niue;NZ Pacific/Auckland Pacific/Chatham;' +
+  'OM Asia/Muscat;PA America/Panama;PE America/Lima;PF Pacific/Gambier Pacific/Marquesas Pacific/Tahiti;PG Pacific/Bougainville Pacific/Port_Moresby;' +
+  'PH Asia/Manila;PK Asia/Karachi;PL Europe/Warsaw;PM America/Miquelon;PN Pacific/Pitcairn;PR America/Puerto_Rico;PS Asia/Gaza Asia/Hebron;' +
+  'PT Atlantic/Azores Atlantic/Madeira Europe/Lisbon;PW Pacific/Palau;PY America/Asuncion;QA Asia/Qatar;RE Indian/Reunion;RO Europe/Bucharest;' +
+  'RS Europe/Belgrade;' +
+  'RU Asia/Anadyr Asia/Barnaul Asia/Chita Asia/Irkutsk Asia/Kamchatka Asia/Khandyga Asia/Krasnoyarsk Asia/Magadan Asia/Novokuznetsk Asia/Novosibirsk Asia/Omsk Asia/Sakhalin Asia/Srednekolymsk Asia/Tomsk Asia/Ust-Nera Asia/Vladivostok Asia/Yakutsk Asia/Yekaterinburg Europe/Astrakhan Europe/Kaliningrad Europe/Kirov Europe/Moscow Europe/Samara Europe/Saratov Europe/Ulyanovsk Europe/Volgograd;' +
+  'RW Africa/Kigali;SA Asia/Riyadh;SB Pacific/Guadalcanal;SC Indian/Mahe;SD Africa/Khartoum;SE Europe/Stockholm;SG Asia/Singapore;' +
+  'SH Atlantic/St_Helena;SI Europe/Ljubljana;SJ Arctic/Longyearbyen;SK Europe/Bratislava;SL Africa/Freetown;SM Europe/San_Marino;SN Africa/Dakar;' +
+  'SO Africa/Mogadishu;SR America/Paramaribo;SS Africa/Juba;ST Africa/Sao_Tome;SV America/El_Salvador;SX America/Lower_Princes;SY Asia/Damascus;' +
+  'SZ Africa/Mbabane;TC America/Grand_Turk;TD Africa/Ndjamena;TF Indian/Kerguelen;TG Africa/Lome;TH Asia/Bangkok;TJ Asia/Dushanbe;TK Pacific/Fakaofo;' +
+  'TL Asia/Dili;TM Asia/Ashgabat;TN Africa/Tunis;TO Pacific/Tongatapu;TR Europe/Istanbul;TT America/Port_of_Spain;TV Pacific/Funafuti;TW Asia/Taipei;' +
+  'TZ Africa/Dar_es_Salaam;UA Europe/Kiev Europe/Simferopol;UG Africa/Kampala;UM Pacific/Midway Pacific/Wake;' +
+  'US America/Adak America/Anchorage America/Boise America/Chicago America/Denver America/Detroit America/Indiana/Knox America/Indiana/Marengo America/Indiana/Petersburg America/Indiana/Tell_City America/Indiana/Vevay America/Indiana/Vincennes America/Indiana/Winamac America/Indianapolis America/Juneau America/Kentucky/Monticello America/Los_Angeles America/Louisville America/Menominee America/Metlakatla America/New_York America/Nome America/North_Dakota/Beulah America/North_Dakota/Center America/North_Dakota/New_Salem America/Phoenix America/Sitka America/Yakutat Pacific/Honolulu;' +
+  'UY America/Montevideo;UZ Asia/Samarkand Asia/Tashkent;VA Europe/Vatican;VC America/St_Vincent;VE America/Caracas;VG America/Tortola;' +
+  'VI America/St_Thomas;VN Asia/Ho_Chi_Minh;VU Pacific/Efate;WF Pacific/Wallis;WS Pacific/Apia;YE Asia/Aden;YT Indian/Mayotte;ZA Africa/Johannesburg;' +
+  'ZM Africa/Lusaka;ZW Africa/Harare';
+
+/** Other names people may type: big cities, and countries' short names. These places are listed first. */
+const ZONE_WORDS = {
+  'Europe/London': 'UK, Britain, England, Scotland, Wales, Northern Ireland, Birmingham, Manchester, Bradford, Leeds, Leicester, Luton, Glasgow, Edinburgh, Cardiff, Belfast, GMT, BST',
+  'Asia/Karachi': 'Lahore, Islamabad, Rawalpindi, Faisalabad, Multan, Peshawar, Quetta, Sialkot, Gujranwala, Mirpur, Muzaffarabad, PKT',
+  'Asia/Kolkata': 'Calcutta, Mumbai, Bombay, Delhi, New Delhi, Bangalore, Bengaluru, Hyderabad, Chennai, Madras, Ahmedabad, Surat, Lucknow, Srinagar, IST',
+  'Asia/Dhaka': 'Sylhet, Chittagong, Chattogram, Khulna', 'Asia/Kabul': 'Kandahar, Herat', 'Asia/Colombo': 'Kandy',
+  'Asia/Riyadh': 'KSA, Makkah, Mecca, Madinah, Medina, Jeddah, Dammam', 'Asia/Dubai': 'UAE, Emirates, Abu Dhabi, Sharjah', 'Asia/Qatar': 'Doha',
+  'Asia/Kuwait': 'Kuwait City', 'Asia/Bahrain': 'Manama', 'Asia/Muscat': 'Salalah', 'Asia/Aden': 'Sanaa', 'Asia/Baghdad': 'Basra, Mosul, Najaf, Karbala, Erbil',
+  'Asia/Tehran': 'Mashhad, Isfahan, Shiraz, Tabriz', 'Asia/Jerusalem': 'Al-Quds, Tel Aviv, Haifa', 'Asia/Gaza': 'Gaza City, Khan Younis', 'Asia/Hebron': 'Al-Khalil, West Bank, Ramallah, Nablus, Bethlehem',
+  'Asia/Damascus': 'Aleppo, Homs', 'Asia/Beirut': 'Tripoli Lebanon, Sidon', 'Asia/Amman': 'Zarqa, Irbid', 'Europe/Istanbul': 'Turkey, Türkiye, Ankara, Izmir, Bursa, Konya, Antalya',
+  'Africa/Cairo': 'Alexandria, Giza', 'Africa/Casablanca': 'Rabat, Marrakech, Marrakesh, Fes, Tangier, Agadir', 'Africa/Algiers': 'Oran, Constantine', 'Africa/Tripoli': 'Benghazi',
+  'Africa/Lagos': 'Abuja, Kano, Ibadan, Kaduna', 'Africa/Nairobi': 'Mombasa', 'Africa/Mogadishu': 'Hargeisa, Somaliland, Kismayo', 'Africa/Khartoum': 'Omdurman', 'Africa/Addis_Ababa': 'Harar',
+  'Africa/Johannesburg': 'Cape Town, Durban, Pretoria', 'Africa/Dar_es_Salaam': 'Zanzibar, Dodoma', 'Africa/Accra': 'Kumasi', 'Africa/Dakar': 'Touba',
+  'Asia/Jakarta': 'Bandung, Surabaya, Medan, Aceh', 'Asia/Makassar': 'Bali, Denpasar, Lombok', 'Asia/Kuala_Lumpur': 'Penang, Johor Bahru, Putrajaya', 'Asia/Manila': 'Cebu, Davao, Quezon City',
+  'Asia/Shanghai': 'Beijing, Guangzhou, Shenzhen', 'Asia/Ho_Chi_Minh': 'Saigon, Hanoi', 'Asia/Yangon': 'Rangoon, Burma', 'Asia/Tokyo': 'Osaka, Kyoto', 'Asia/Seoul': 'Busan', 'Asia/Almaty': 'Astana',
+  'Europe/Paris': 'Marseille, Lyon, Lille, Toulouse, Strasbourg, CET', 'Europe/Berlin': 'Frankfurt, Munich, Hamburg, Cologne, Stuttgart, CET', 'Europe/Amsterdam': 'Holland, Rotterdam, The Hague, Utrecht',
+  'Europe/Brussels': 'Antwerp', 'Europe/Madrid': 'Barcelona, Granada, Seville, Valencia', 'Europe/Rome': 'Milan, Naples, Turin', 'Europe/Zurich': 'Geneva, Basel, Bern', 'Europe/Stockholm': 'Gothenburg, Malmo',
+  'Europe/Tirane': 'Tirana, Kosovo, Pristina, Prizren', 'Europe/Oslo': 'Bergen', 'Europe/Dublin': 'Cork, Eire', 'Europe/Moscow': 'St Petersburg, Grozny, Kazan', 'Europe/Sarajevo': 'Mostar, Srebrenica', 'Europe/Kiev': 'Kyiv, Odesa, Lviv',
+  'America/New_York': 'USA, Eastern, Boston, Washington DC, Philadelphia, Atlanta, Miami, New Jersey, Virginia, Dearborn, EST, EDT', 'America/Chicago': 'USA, Central, Houston, Dallas, Austin, San Antonio, Minneapolis, Texas, CST, CDT',
+  'America/Denver': 'USA, Mountain, Salt Lake City, MST, MDT', 'America/Los_Angeles': 'USA, Pacific, San Francisco, San Diego, Seattle, Las Vegas, Portland, California, PST, PDT', 'America/Phoenix': 'USA, Arizona',
+  'America/Toronto': 'Ottawa, Montreal, Mississauga, Hamilton, Eastern', 'America/Vancouver': 'Victoria, Surrey, British Columbia, Pacific', 'America/Edmonton': 'Calgary, Alberta, Mountain', 'America/Winnipeg': 'Manitoba, Central',
+  'America/Sao_Paulo': 'Rio de Janeiro, Brasilia', 'America/Buenos_Aires': 'Cordoba Argentina', 'America/Mexico_City': 'Guadalajara',
+  'Australia/Sydney': 'Canberra, Newcastle, AEST', 'Australia/Melbourne': 'Geelong', 'Australia/Brisbane': 'Gold Coast', 'Pacific/Auckland': 'Wellington, Christchurch, Hamilton',
+};
+const ZONE_RENAMED = { Kiev: 'Kyiv', Godthab: 'Nuuk', DumontDUrville: 'Dumont d’Urville', Calcutta: 'Kolkata', Katmandu: 'Kathmandu', Saigon: 'Ho Chi Minh' };
+const ZONES_SHOWN = 40;
+let zonePlaces = null; // built the first time the list is opened
+
+/** 'America/New_York' is New York. */
+function zoneCity(zone) {
+  const city = zone.split('/').pop();
+  return ZONE_RENAMED[city] || city.replace(/_/g, ' ');
+}
+
+function searchable(text) {
+  return ' ' + text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}+]+/gu, ' ').trim();
+}
+
+function allZonePlaces() {
+  let names = null;
+  try { names = new Intl.DisplayNames(undefined, { type: 'region' }); } catch { /* older browser: cities only */ }
+  const places = COUNTRY_ZONES.split(';').flatMap(line => {
+    const [code, ...zones] = line.split(' ');
+    const country = code === 'PS' ? 'Palestine' : names?.of(code) || '';
+    return zones.map(zone => ({ zone, city: zoneCity(zone), country, words: ZONE_WORDS[zone]?.split(', ') || [] }));
+  }).filter(p => knownZone(p.zone));
+  places.push({ zone: 'UTC', city: 'UTC', country: 'Universal time', words: ['GMT'] });
+  for (const p of places) p.search = searchable([p.city, p.country, ...p.words, p.zone.replace('/', ' ')].join(' '));
+  return places.sort((a, b) => (b.words.length > 0) - (a.words.length > 0) || a.city.localeCompare(b.city));
+}
+
+/** Places where every typed word begins a word in the name, best matches first. */
+function findZones(typed) {
+  zonePlaces ??= allZonePlaces();
+  const q = searchable(typed);
+  if (q === ' ') return zonePlaces;
+  const rank = p => {
+    const names = [p.city, p.country, ...p.words].map(searchable);
+    if (names.includes(q)) return 0; // "uk" is the UK before it is Ukraine
+    return names[0].startsWith(q) ? 1 : names.some(n => n.startsWith(q)) ? 2 : 3;
+  };
+  return zonePlaces.filter(p => q.trim().split(' ').every(w => p.search.includes(' ' + w))).map((p, i) => [rank(p), i, p])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+}
+
+function deviceZone() {
+  const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return 'This device’s time' + (own ? ` (${zoneCity(own)})` : '');
+}
+
+function renderZone() {
+  $('zone-name').textContent = state.zone ? zoneCity(state.zone) + ' time' : deviceZone();
+  $('zone-row').hidden = false;
+}
+
+function openZoneDialog() {
+  $('zone-search').value = '';
+  renderZoneList();
+  $('dlg-zone').showModal();
+  $('zone-search').focus();
+}
+
+function renderZoneList() {
+  const typed = $('zone-search').value, q = searchable(typed);
+  const found = findZones(typed);
+  const row = (zone, title, note) => h('button', {
+    type: 'button', class: 'zone-choice', 'aria-current': zone === state.zone ? 'true' : null,
+    onclick: () => chooseZone(zone),
+  },
+    h('span', {}, h('strong', {}, title), note ? h('small', {}, note) : null),
+    h('span', { class: 'zone-now' }, new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', ...(zone ? { timeZone: zone } : {}) })));
+  const note = p => {
+    const word = q !== ' ' && !searchable(p.city).startsWith(q) && p.words.find(w => searchable(w).startsWith(q));
+    return [p.country, word ? 'also for ' + word : ''].filter(Boolean).join(' · ');
+  };
+  $('zone-list').replaceChildren(
+    ...(q === ' ' ? [row('', deviceZone(), 'The usual choice')] : []),
+    ...found.slice(0, ZONES_SHOWN).map(p => row(p.zone, p.city, note(p))));
+  $('zone-list').scrollTop = 0;
+  $('zone-found').textContent = !found.length ? 'Nothing found. Try the country, or a big city nearby.'
+    : found.length > ZONES_SHOWN ? 'Type a city or country to find more.' : '';
+}
+
+function chooseZone(zone) {
+  $('dlg-zone').close();
+  if (zone === state.zone) return;
+  state.zone = knownZone(zone);
+  markDirty();
+  renderZone();
+  showProgress(state.current);
 }
 
 function renderNav() {
@@ -543,7 +719,7 @@ const HELP_PAGES = [
   { id: 'storage', icon: '📁', title: 'File storage' },
   { id: 'sources', icon: '📗', title: 'Qur’an and hadith' },
   { id: 'share', icon: '💚', title: 'Share Amanah' },
-].filter(p => !EMBEDDED || ['tips', 'storage', 'sources'].includes(p.id) || (p.id === 'share' && siteUrl()));
+].filter(p => p.id !== 'share' || siteUrl()); // a file saved without a public address has nothing to share
 
 function openHelp(id) {
   state.help = id;
@@ -670,12 +846,19 @@ function renderPanel() {
       s.fields.map(f => renderField(f, state.data[s.id], changed)))));
   }
 
+  // Inside a saved file, on the first section only: everything works here, and the site is there if wanted.
+  const site = EMBEDDED && s === SCHEMA[0] ? publicSite() : '';
+  const fileNote = site ? h('p', { class: 'file-note' },
+    'You can edit right here, no internet needed. For the newest version of Amanah, open this file at ',
+    siteLink(site), ' instead.') : '';
+
   const idx = SCHEMA.indexOf(s);
   const prev = SCHEMA[idx - 1], next = SCHEMA[idx + 1];
   panel.replaceChildren(
     h('h1', {}, h('span', { 'aria-hidden': 'true' }, s.icon + ' '), s.title),
     h('p', { class: 'intro' }, s.intro),
     h('p', { class: 'section-date', id: 'section-date', hidden: true }),
+    fileNote,
     checkBox,
     ...body,
     h('div', { class: 'pager' },
@@ -1123,6 +1306,10 @@ function publicSite() {
   return siteUrl().startsWith('https://') ? siteUrl() : '';
 }
 
+function siteLink(site) {
+  return h('a', { href: site, target: '_blank', rel: 'noopener noreferrer' }, new URL(site).host);
+}
+
 function appStyles() {
   const own = $('amanah-style');
   if (own) return own.textContent;
@@ -1196,7 +1383,7 @@ async function buildAmanahHtml(file) {
       </ul>
     </section>
   </div>
-  <p class="muted">Saved ${escapeHtml(new Date().toLocaleString())}. Keep the newest copy and delete older ones.</p>
+  <p class="muted">Saved ${escapeHtml(showTime(new Date(), { timeZoneName: undefined }))}. Keep the newest copy and delete older ones.</p>
 </main>
 ${APP_MARKUP}
 <script type="application/json" id="amanah-data">${dataBlock}</script>
@@ -1244,7 +1431,7 @@ function startFromFile() {
 function readerParts(d, savedAt) {
   return [
     h('h1', {}, 'Final wishes of ' + (d.me.fullName || '—')),
-    savedAt ? h('p', { class: 'muted' }, 'Last saved ' + new Date(savedAt).toLocaleString()) : null,
+    savedAt ? h('p', { class: 'muted' }, 'Last saved ' + showTime(savedAt)) : null,
     h('h2', {}, 'First steps for the family'),
     h('ol', {}, FIRST_STEPS.map(s => h('li', {}, s))),
     ...documentParts(d),
@@ -1258,13 +1445,16 @@ function showReader() {
   const button = (label, onclick, cls = '') => h('button', { type: 'button', class: 'btn ' + cls, onclick }, label);
   const cf = state.data.contactsFile;
   const earlier = historyForSave().length;
+  const site = publicSite();
   $('reader-view').replaceChildren(
     h('div', { class: 'reader-bar' },
       button('✏️ Edit', showEditor, state.dirty ? '' : 'primary'),
       button('🖨️ Print / PDF', openPrintDialog),
+      site ? h('a', { class: 'btn', id: 'reader-new', href: site, target: '_blank', rel: 'noopener noreferrer' }, '➕ New') : null,
       cf ? button('📇 Download contacts', downloadKeptContacts) : null,
       state.dirty ? button('Save changes', openSaveDialog, 'primary unsaved') : null,
       isEncrypted(embeddedFile) ? button('Lock', lockFile, 'ghost') : null),
+    site ? h('p', { class: 'muted reader-note' }, 'Want one for your own family? “New” opens ', siteLink(site), ', where you can make your own.') : '',
     state.dirty ? h('p', { class: 'check warn' }, 'You have changes that are not saved to the file yet.') : '',
     h('div', { class: 'how version-view' }, readerParts(state.data, state.saved?.savedAt)),
     earlier ? h('p', { class: 'muted' }, `This is the latest version. To see ${earlier === 1 ? 'the earlier version' : `the ${earlier} earlier versions`}, choose Edit, then History.`) : '',
@@ -1279,6 +1469,7 @@ function lockFile() {
   state.data = null;
   state.dirty = false;
   setHistory(null, []);
+  state.zone = '';
   setProtection(null, null);
   setFile(null);
   $('reader-view').replaceChildren();
@@ -1420,7 +1611,7 @@ function historyForSave() {
 }
 
 function versionDate(v) {
-  return v.savedAt ? new Date(v.savedAt).toLocaleString() : 'Unknown date';
+  return v.savedAt ? showTime(v.savedAt) : 'Unknown date';
 }
 
 function openHistoryDialog() {
@@ -1796,6 +1987,7 @@ async function doSave(e, copy = false) {
     const savedAt = new Date().toISOString();
     const history = historyForSave();
     const payload = { savedAt, data: state.data, dates: state.dates };
+    if (state.zone) payload.zone = state.zone;
     const withHistory = $('save-history').checked;
     if (history.length && withHistory) payload.history = history;
     const file = encrypt ? await encryptData(payload, passphrase) : plainFile(payload);
@@ -1948,6 +2140,7 @@ async function doOpen(e) {
 function loadPayload(payload, passphrase, source) {
   state.data = normaliseData(payload.data);
   setHistory({ savedAt: payload.savedAt, data: state.data }, payload.history, payload.dates);
+  state.zone = knownZone(payload.zone);
   setProtection(passphrase ? 'encrypt' : 'plain', passphrase);
   setFile(source?.handle, source?.hash);
   state.current = 'me';
@@ -1955,7 +2148,7 @@ function loadPayload(payload, passphrase, source) {
   saveDraftNow();
   if (EMBEDDED) { showReader(); return; }
   showEditor();
-  if (payload.savedAt) toast('Opened. Last saved ' + new Date(payload.savedAt).toLocaleString() + '.');
+  if (payload.savedAt) toast('Opened. Last saved ' + showTime(payload.savedAt) + '.');
 }
 
 /* ------------------------------------------------------------------ *
@@ -2416,6 +2609,7 @@ function closeDocument() {
   state.data = null;
   state.dirty = false;
   setHistory(null, []);
+  state.zone = '';
   setProtection(null, null);
   setFile(null);
   $('panel').replaceChildren();
@@ -2451,6 +2645,7 @@ function doWipe() {
   state.data = null;
   state.dirty = false;
   setHistory(null, []);
+  state.zone = '';
   setProtection(null, null);
   setFile(null);
   state.wipeAfterSave = false;
@@ -2468,6 +2663,7 @@ $('btn-new').addEventListener('click', () => {
   if (!okToReplaceDraft()) return;
   state.data = emptyData();
   setHistory(null, []);
+  state.zone = '';
   setProtection(null, null);
   setFile(null);
   state.current = 'me';
@@ -2542,6 +2738,13 @@ $('dlg-save').addEventListener('close', () => {
     state.wipeAfterSave = false;
     if ($('editor').hidden) { state.data = null; state.dirty = false; }
   }
+});
+$('btn-zone').addEventListener('click', openZoneDialog);
+$('zone-search').addEventListener('input', renderZoneList);
+$('zone-search').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  if (e.target.value.trim()) $('zone-list').querySelector('button')?.click(); // the best match
 });
 window.addEventListener('pagehide', saveDraftNow);
 $('file-input').addEventListener('change', onFilePicked);

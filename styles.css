@@ -312,6 +312,12 @@ dialog.wide-dialog { width: min(560px, calc(100vw - 2rem)); }
 /* ---------- Inside a saved file ---------- */
 .amanah-file:not(.app-open) #app { display: none; }
 .amanah-file [data-site-only] { display: none !important; }
+body:not(.amanah-file) [data-file-only] { display: none !important; }
+.file-note { margin: 0 0 1.25rem; padding: .7rem .9rem; border-radius: 10px; background: var(--accent-soft); font-size: .92rem; }
+.file-note a { color: var(--accent); }
+.reader-note { margin: .6rem 0 0; font-size: .9rem; }
+.reader-note a { color: var(--accent); }
+a.btn { text-decoration: none; }
 .file-intro .brand { margin-bottom: 1.25rem; }
 .file-intro h1 { margin: 0 0 .5rem; font-size: 1.5rem; }
 .file-intro .how { margin-top: 1rem; }
@@ -367,6 +373,23 @@ dialog.wide-dialog { width: min(560px, calc(100vw - 2rem)); }
   font-size: .9rem;
   color: var(--muted);
 }
+#zone-row { margin-top: 0; margin-bottom: 1rem; }
+#zone-row strong { color: var(--text); }
+#zone-row .btn { margin-left: .35rem; }
+#zone-search { margin: .25rem 0 .6rem; }
+#dlg-zone .muted { font-size: .9rem; margin: 0 0 .75rem; }
+#zone-list { height: min(38vh, 380px); }
+#dlg-zone #zone-found { margin: .5rem 0 0; min-height: 1.5em; font-size: .9rem; }
+.zone-choice {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%;
+  padding: .6rem .8rem; border: 0; border-bottom: 1px solid var(--border); background: transparent;
+  color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.zone-choice:hover, .zone-choice[aria-current] { background: var(--accent-soft); }
+.zone-choice:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.zone-choice strong { font-weight: 600; }
+.zone-choice small { display: block; color: var(--muted); }
+.zone-now { color: var(--muted); white-space: nowrap; font-size: .9rem; }
 .site-footer > * { max-width: 760px; margin-left: auto; margin-right: auto; }
 .footer-main { margin-top: 0; margin-bottom: .6rem; }
 .footer-main strong { color: var(--text); }

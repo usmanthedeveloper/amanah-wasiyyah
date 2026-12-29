@@ -60,7 +60,7 @@
       <details class="how" data-help="how">
         <summary><h2>📖 How it works</h2></summary>
         <ol class="steps">
-          <li><strong>Fill it in.</strong> Everything happens in your browser. There are no accounts and no database. Your work is kept automatically in this browser as you type.</li>
+          <li><strong>Fill it in.</strong> Everything happens in your browser. There are no accounts and no database. <span data-site-only>Your work is kept automatically in this browser as you type.</span><span data-file-only>Inside a saved file nothing is kept until you save, so save before you close it.</span></li>
           <li><strong>Save your file.</strong> You get one <code>.amanah.html</code> file that opens in any browser. We recommend protecting it with a passphrase: your browser then encrypts everything (AES-256) before it downloads.</li>
           <li><strong>Keep the file anywhere.</strong> Google Drive, Dropbox, OneDrive, iCloud or a USB stick. If it is protected, nobody can read it without the passphrase.</li>
           <li><strong>Tell the right people.</strong> Share the file link with your executor or family. Give them the passphrase <em>separately</em>, for example in a sealed envelope or with your solicitor.</li>
@@ -93,11 +93,11 @@
           <div class="device">
             <div class="device-head"><span class="device-icon" aria-hidden="true">📱</span>
               <div><h3>iPhone and iPad</h3><p class="badges"><span class="badge">Safari</span></p></div></div>
-            <p class="device-note">Use this website, not the file alone</p>
+            <p class="device-note">Use the Amanah website, not the file alone</p>
             <ul>
               <li><strong>To read a saved file:</strong> tap it, then tap <strong>Open in Amanah</strong> and type the passphrase.</li>
-              <li>No button, or it doesn’t work? Come to this website, tap <strong>Open my file to edit</strong> and choose the file.</li>
-              <li>You need internet to open this website.</li>
+              <li>No button, or it doesn’t work? Go to the Amanah website, tap <strong>Open my file to edit</strong> and choose the file.</li>
+              <li>You need internet to open the website.</li>
             </ul>
           </div>
           <div class="device">
@@ -106,7 +106,7 @@
             <p class="device-note">You can also pick people from your phone contacts</p>
             <ul>
               <li><strong>To read a saved file:</strong> tap it and open it with Chrome. If you see <strong>Open it here</strong>, type the passphrase.</li>
-              <li>If not, tap <strong>Open in Amanah</strong>, or choose the file on this website.</li>
+              <li>If not, tap <strong>Open in Amanah</strong>, or choose the file on the Amanah website.</li>
             </ul>
           </div>
         </div>
@@ -118,13 +118,15 @@
         <ul class="notes">
           <li><strong>You own it.</strong> Everything you write is in your browser and in the files you save. We have no copy, so we could never read it, sell it or hand it over.</li>
           <li><strong>Nothing you type is sent to us.</strong> There are no accounts, no database and no server storing your answers.</li>
-          <li><strong>No cookies.</strong> We don’t use any. Your draft is kept in your browser’s own storage on this device, which is never sent to us.</li>
-          <li><strong>No third parties.</strong> No adverts, analytics, social media trackers or code from other companies. The page loads only its own three files.</li>
+          <li><strong>No cookies.</strong> We don’t use any. <span data-site-only>Your draft is kept in your browser’s own storage on this device, which is never sent to us.</span><span data-file-only>Nothing is left in the browser when you close this file.</span></li>
+          <li><strong>No third parties.</strong> No adverts, analytics, social media trackers or code from other companies. <span data-site-only>The page loads only its own three files.</span><span data-file-only>Everything is inside this one file, so it loads nothing from the internet.</span></li>
           <li><strong>Locked down.</strong> The page’s security rules tell your browser to block it from sending data to any other website, even if something went wrong in the code.</li>
-          <li><strong>Strong encryption.</strong> Files you protect with a passphrase use AES-256, and only the passphrase opens them. Your draft, printed copies and files saved without a passphrase are not encrypted.</li>
-          <li><strong>What a web host can see.</strong> As with any website, the company that hosts it can see that the page was visited, with basics such as IP address and country. It never sees what you write.</li>
-          <li><strong>You can leave at any time.</strong> <strong>Close file</strong> removes everything from this browser, a bit like logging out. It does not delete your saved files. On a computer they open without us, even offline. On an iPhone, a file with a passphrase usually needs this website.</li>
-          <li><strong>You can check all of this.</strong> The code is <a href="https://github.com/usmanthedeveloper/amanah-wasiyyah" target="_blank" rel="noopener noreferrer">open for anyone to read</a>, and the bottom of this page shows how to test it yourself.</li>
+          <li><strong>Strong encryption.</strong> Files you protect with a passphrase use AES-256, and only the passphrase opens them. <span data-site-only>Your draft, printed</span><span data-file-only>Printed</span> copies and files saved without a passphrase are not encrypted.</li>
+          <li data-site-only><strong>What a web host can see.</strong> As with any website, the company that hosts it can see that the page was visited, with basics such as IP address and country. It never sees what you write.</li>
+          <li data-file-only><strong>Nobody knows when you open it.</strong> Opening this file does not contact us or any website. If you tap a link to a website, that site can see your visit, as usual, but never what you write.</li>
+          <li data-file-only><strong>You don’t depend on us.</strong> On a computer this file opens, changes and prints by itself, even offline. On an iPhone, a file with a passphrase usually needs the Amanah website.</li>
+          <li data-site-only><strong>You can leave at any time.</strong> <strong>Close file</strong> removes everything from this browser, a bit like logging out. It does not delete your saved files. On a computer they open without us, even offline. On an iPhone, a file with a passphrase usually needs this website.</li>
+          <li><strong>You can check all of this.</strong> The code is <a href="https://github.com/usmanthedeveloper/amanah-wasiyyah" target="_blank" rel="noopener noreferrer">open for anyone to read</a><span data-site-only>, and the bottom of this page shows how to test it yourself</span>.</li>
         </ul>
       </details>
 
@@ -395,6 +397,10 @@
     </div>
 
     <footer class="site-footer">
+      <p class="zone-row" id="zone-row" hidden>
+        “Last updated” times shown in: <strong id="zone-name"></strong>
+        <button class="btn small ghost" type="button" id="btn-zone" aria-label="Change time zone">Change</button>
+      </p>
       <p class="footer-main" data-site-only>
         🔒 <strong>Nothing you type is ever sent anywhere or saved on our server.</strong>
         There is no database and no server storage. Your draft is kept only in this browser, on this device,
@@ -556,6 +562,18 @@
     </form>
   </dialog>
   <input type="file" id="vcf-input" accept=".vcf,.vcard,text/vcard,text/x-vcard" multiple hidden>
+
+  <!-- Time zone -->
+  <dialog id="dlg-zone" aria-labelledby="zone-title">
+    <h2 id="zone-title">Time zone for “last updated”</h2>
+    <p class="muted">This only changes how “last updated” and “last saved” times are shown. Nothing you have written changes. Behind the scenes these times are kept in UTC (universal time), so they stay right in any country.</p>
+    <input type="search" id="zone-search" placeholder="Type a city or country" aria-label="Type a city or country" autocomplete="off">
+    <div class="contacts-list" id="zone-list"></div>
+    <p class="muted" id="zone-found" role="status"></p>
+    <div class="dlg-actions">
+      <button class="btn ghost" type="button" data-close>Cancel</button>
+    </div>
+  </dialog>
 
   <!-- Version history -->
   <dialog id="dlg-history" class="wide-dialog" aria-labelledby="history-title">
