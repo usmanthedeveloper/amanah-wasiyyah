@@ -232,7 +232,7 @@ const state = {
   fileHash: null,  // its contents when last read or written, to notice changes made elsewhere
   saved: null,     // last saved version (see Version history)
   history: [],     // versions before that one
-  dates: {},       // when each section was last changed: { debts: '2026-01-31T…' }
+  dates: {},       // when each section was last changed, in UTC: { debts: '2026-01-31T…' }
 };
 
 function emptyData() {
@@ -456,11 +456,12 @@ function showProgress(id) {
   if (id !== state.current || state.help || !$('section-date')) return;
   const when = sectionCount(s) ? state.dates[id] : null;
   $('section-date').hidden = !when;
-  $('section-date').textContent = when ? 'Last updated ' + dayName(when) : '';
+  $('section-date').textContent = when ? 'Last updated ' + localTime(when) : '';
 }
 
-function dayName(iso) {
-  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+/** Times are kept in UTC and shown in the reader's own time zone. */
+function localTime(iso) {
+  return new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 function renderNav() {
