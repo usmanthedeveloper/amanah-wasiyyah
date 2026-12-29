@@ -516,7 +516,7 @@ function openHelp(id) {
 function renderHelp() {
   const page = HELP_PAGES.find(p => p.id === state.help);
   const copy = document.querySelector(`[data-help="${page.id}"]`).cloneNode(true);
-  copy.querySelector('h2').remove();
+  copy.querySelector('summary').remove();
   copy.querySelectorAll('[id]').forEach(el => el.removeAttribute('id')); // ids must stay unique
   wireShare(copy);
   const back = SCHEMA.find(s => s.id === state.current);

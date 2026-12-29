@@ -9,6 +9,7 @@ export default async ({ base, cmd, ev, g, ok, sleep, open, errs }) => {
 
 
 
+ await ev(`document.querySelectorAll('#home details.how').forEach(d=>d.open=true)`);
  ok('4 device cards visible',await g(`[...document.querySelectorAll('[data-help=devices] .device')].filter(e=>e.offsetParent).length===4`));
  ok('button named on the page really exists',await g(`S('#btn-open').textContent==='Open my file to edit'`));
  await ev(`S('#devices').scrollIntoView({block:'center'})`);

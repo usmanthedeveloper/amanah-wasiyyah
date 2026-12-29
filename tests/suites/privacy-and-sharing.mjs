@@ -6,6 +6,7 @@ export default async ({ base, cmd, ev, g, ok, sleep }) => {
 
 
 
+ await ev(`document.querySelectorAll('#home details.how').forEach(d=>d.open=true)`);
  ok('both sections on the home page',await g(`['Your data belongs to you','Share Amanah'].every(t=>[...document.querySelectorAll('#home h2')].some(x=>x.textContent.includes(t)&&x.offsetParent))`));
  ok('no cookies, as claimed',await g(`document.cookie===''`)&&(await cmd('Network.getCookies')).cookies.length===0);
  ok('third-party claim: only own files load',await g(`performance.getEntriesByType('resource').every(r=>new URL(r.name).origin===location.origin)&&[...document.querySelectorAll('script[src],link[href]:not([href^="data:"]),img,iframe')].length===2`));

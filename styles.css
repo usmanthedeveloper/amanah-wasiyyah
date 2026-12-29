@@ -120,6 +120,24 @@ h1, h2 { line-height: 1.25; }
   border-radius: var(--radius); padding: 1.25rem 1.5rem; box-shadow: var(--shadow);
 }
 .how h2 { margin-top: 0; font-size: 1.2rem; }
+/* On the home page each one is folded away under its heading. */
+details.how { margin-top: .75rem; padding: 0 1.5rem; }
+.hero + details.how { margin-top: 2rem; }
+details.how[open] { padding-bottom: 1.25rem; }
+details.how > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  margin: 0 -1.5rem; padding: .95rem 1.5rem; border-radius: var(--radius);
+  cursor: pointer; list-style: none;
+}
+details.how > summary::-webkit-details-marker { display: none; }
+details.how > summary h2 { margin: 0; font-size: 1.1rem; }
+details.how > summary::after {
+  content: ""; flex: none; width: .55rem; height: .55rem; margin-top: -.25rem;
+  border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+details.how[open] > summary::after { margin-top: .25rem; transform: rotate(225deg); }
+details.how > summary:hover h2 { color: var(--accent); }
+details.how > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .steps, .notes { padding-left: 1.25rem; margin: 0; }
 .steps li, .notes li { margin: .5rem 0; }
 
