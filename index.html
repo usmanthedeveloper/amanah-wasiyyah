@@ -154,7 +154,7 @@
               <li><strong>Tell at least two people you trust</strong>, such as your executor and a close relative, that this exists and where to find it.</li>
               <li><strong>Make sure someone trusted can get the passphrase.</strong> You could give the file to one person and the passphrase to another.</li>
               <li><strong>Share a private link rather than emailing the file.</strong> Google Drive, Dropbox and similar let you choose exactly who can open it, and stop sharing later. If you keep updating the same file there, the link always leads to the newest version. They should download the file, then open it.</li>
-              <li><strong>Other ways</strong> include WhatsApp or a USB stick. However you share it, use a passphrase and give it to them separately, in person or by phone.</li>
+              <li><strong>Other ways</strong> include WhatsApp or a USB stick. These are copies, so they stay as they were on the day you sent them. However you share it, use a passphrase and give it to them separately, in person or by phone.</li>
               <li><strong>Ask them to try opening it now</strong>, while you can still help.</li>
               <li><strong>Share only what each person needs.</strong> For someone who only has to make calls, print the contacts on their own.</li>
             </ul>
@@ -162,6 +162,7 @@
           <div class="tip">
             <h3>✍️ What to write</h3>
             <ul>
+              <li><strong>There is no rush.</strong> Fill it in as you go, a section at a time. Start with your debts and who to call, save it, and come back whenever you like.</li>
               <li><strong>How much you write is up to you.</strong> Every box is optional, so leave out anything you are not comfortable with.</li>
               <li><strong>Passwords, PINs and keys are your choice too.</strong> You can write them in full, say where to find them (“in the envelope in the safe”), or leave a hint only your family would understand.</li>
               <li><strong>If you write them in full</strong>, protect the file with a long passphrase, and remember that anyone who finds a printed copy can read them.</li>
@@ -172,6 +173,9 @@
           <div class="tip">
             <h3>🔄 Keeping it up to date</h3>
             <ul>
+              <li><strong>Keep one main file.</strong> Always open that one, change it and save over it, so nobody has to work out which is the newest. Opening a file shows the date it was last saved.</li>
+              <li><strong>Let people open the main file, not old copies.</strong> A private link keeps working and shows your latest version, as long as you replace the same file, leave it where it is and keep the account open. After an update, open the link yourself to check.</li>
+              <li><strong>If you did send copies</strong>, or keep a backup, replace them after any big change.</li>
               <li><strong>Check it once a year</strong>, for example every Ramadan, and after a marriage, birth, death, move or new debt.</li>
               <li><strong>Shred old printed copies</strong> when you print a new one.</li>
               <li><strong>Delete old files</strong>, including from the recycle bin, email and chats, and ask people you shared them with to do the same.</li>
@@ -482,6 +486,20 @@
       <h2>Print or save as PDF</h2>
       <p>The printed copy or PDF will <strong>not be encrypted</strong>. Anyone who finds it can read it.</p>
       <p class="muted">Keep it in a safe place, for example with your will or your solicitor. To save as PDF, choose “Save as PDF” as the printer.</p>
+      <div class="keep-file" id="print-what-area" hidden>
+        <div class="keep-options-group what" role="radiogroup" aria-label="What to print">
+          <label><input type="radio" name="print-what" value="all" checked> <strong>Print everything</strong></label>
+          <label><input type="radio" name="print-what" value="some" id="print-some"> <strong>Choose sections and pages</strong></label>
+        </div>
+        <div class="what-options" id="what-options" hidden>
+          <p class="muted small-print">Untick a section to leave it out. The copy will say it is not the full document. “Own page” is useful if you want to hand someone only that part.</p>
+          <div class="what-list" id="what-list" role="group" aria-label="Sections to print"></div>
+          <div class="what-buttons">
+            <button class="btn small" type="button" id="what-toggle">Leave all out</button>
+            <button class="btn small" type="button" id="own-toggle">Give each its own page</button>
+          </div>
+        </div>
+      </div>
       <div class="keep-file" id="print-sheet-area" hidden>
         <label class="keep-toggle">
           <input type="checkbox" id="print-sheet">
@@ -496,19 +514,6 @@
             <label><input type="radio" name="sheet-scope" value="all"> Everyone, including my contacts file</label>
           </div>
           <label><input type="checkbox" id="sheet-only"> Print contacts only (leave out my wishes, debts and everything else)</label>
-        </div>
-      </div>
-      <div class="keep-file" id="print-own-area" hidden>
-        <label class="keep-toggle">
-          <input type="checkbox" id="print-own">
-          <span>
-            <strong>Put sections on their own pages</strong>
-            <small>Useful if you want to give someone only one part, such as your debts or a personal message. Uses more paper.</small>
-          </span>
-        </label>
-        <div class="keep-options" id="own-options" hidden>
-          <div class="own-list" id="own-list" role="group" aria-label="Sections to put on their own pages"></div>
-          <div><button class="btn small" type="button" id="own-toggle">Untick all</button></div>
         </div>
       </div>
       <div class="keep-file" id="print-qr-area" hidden>
@@ -531,7 +536,7 @@
       </div>
       <div class="dlg-actions">
         <button class="btn ghost" value="cancel">Cancel</button>
-        <button class="btn primary" value="print">Continue</button>
+        <button class="btn primary" value="print" id="print-go">Continue</button>
       </div>
     </form>
   </dialog>

@@ -13,6 +13,8 @@
   --warn-ink: #7a4b00;
   --ok-bg: #e8f4ee;
   --ok-ink: #1f5c45;
+  --unsaved: #b04a00;
+  --unsaved-ink: #ffffff;
   --radius: 12px;
   --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.05);
   color-scheme: light;
@@ -33,6 +35,8 @@
     --warn-ink: #f3cf8e;
     --ok-bg: #1b2f27;
     --ok-ink: #9fdcc2;
+    --unsaved: #f2a65a;
+    --unsaved-ink: #1d1000;
     --shadow: none;
     color-scheme: dark;
   }
@@ -71,6 +75,8 @@ h1, h2 { line-height: 1.25; }
 }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn.primary:hover { filter: brightness(1.08); }
+.btn.unsaved { background: var(--unsaved); border-color: var(--unsaved); color: var(--unsaved-ink); }
+.btn.unsaved::before { content: "●" / ""; font-size: .7em; margin-right: .4em; vertical-align: .1em; }
 .btn.ghost { background: transparent; }
 .btn.danger { color: var(--danger); background: transparent; }
 .btn.danger:hover { border-color: var(--danger); }
@@ -226,7 +232,15 @@ dialog.wide-dialog { width: min(560px, calc(100vw - 2rem)); }
 .keep-options { margin: .6rem 0 0 1.8rem; display: grid; gap: .35rem; font-size: .95rem; }
 .keep-options-group { display: grid; gap: .35rem; }
 .keep-options label { display: flex; gap: .5rem; align-items: flex-start; cursor: pointer; }
-.own-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .35rem .75rem; }
+.what label { display: flex; gap: .7rem; align-items: flex-start; cursor: pointer; }
+.what input { width: auto; accent-color: var(--accent); margin-top: .3rem; flex: none; }
+.what-options { margin-top: .6rem; }
+.what-row { display: flex; justify-content: space-between; gap: .75rem; padding: .35rem 0; border-top: 1px solid var(--border); }
+.what-row label { display: flex; gap: .6rem; align-items: flex-start; cursor: pointer; }
+.what-row input { width: auto; accent-color: var(--accent); margin-top: .3rem; flex: none; }
+.what-row .own { flex: none; font-size: .9rem; color: var(--muted); }
+.what-row .own:has(:disabled) { opacity: .45; cursor: default; }
+.what-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .keep-options p { margin: .2rem 0 0; font-size: .85rem; }
 .kept-file {
   display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap;
@@ -394,7 +408,7 @@ dialog .check { margin: .5rem 0 0; }
 @media (max-width: 760px) {
   .topbar { padding: .6rem 1rem; }
   .actions { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
-  .actions .btn { padding: .55rem .5rem; font-size: .9rem; }
+  .actions .btn { padding: .55rem .25rem; font-size: .9rem; white-space: nowrap; }
   .editor { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } /* spare height goes below, not into the menu row */
   .sidebar {
     position: sticky; top: 0; z-index: 5; max-height: none;

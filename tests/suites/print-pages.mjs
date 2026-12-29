@@ -14,25 +14,26 @@ export default async ({ cmd, until, ev, g, ok }) => {
   };
 
   await show();
-  ok('own pages: offered, off by default', await g(`!S('#print-own-area').hidden&&!S('#print-own').checked&&S('#own-options').hidden`));
-  await tick('#print-own');
-  ok('lists only the sections with something in them, all ticked', await g(`[...document.querySelectorAll('#own-list input')].map(b=>b.value+b.checked).join()`) === 'metrue,contactstrue,debtstrue,messagestrue');
+  ok('own pages: offered, off by default', await g(`!S('#print-what-area').hidden&&!S('[name=own]:checked')&&S('#what-options').hidden`));
+  await tick('#print-some');
   await tick('#own-toggle');
-  ok('untick all, then tick all', await g(`!S('#own-list input:checked')&&S('#own-toggle').textContent==='Tick all'`));
+  ok('one button gives every section its own page', await g(`!S('[name=own]:not(:checked)')`));
+  await tick('#own-toggle');
+  ok('and takes them all off again', await g(`!S('[name=own]:checked')`));
   await tick('#print-sheet');
-  await tick('#own-list [value=debts]');
+  await tick('[name=own][value=debts]');
   await print();
   ok('one section: it and the one after start new pages', await breaks() === 'Debts,Personal messages');
   ok('and that makes 3 pages', await pages() === 3);
 
-  await show(); await tick('#print-sheet'); await tick('#print-own'); await print();
+  await show(); await tick('#print-sheet'); await tick('#print-some'); await tick('#own-toggle'); await print();
   ok('every section: a page each, after the first steps', await breaks() === 'About me,People to inform,Debts,Personal messages' && await pages() === 5);
 
   await show(); await tick('#print-sheet'); await print();
   ok('off again next time: nothing is split', await breaks() === '' && await pages() <= 2);
 
   await show(); await tick('#sheet-only');
-  ok('contacts only: not offered', await g(`S('#print-own-area').hidden`));
+  ok('contacts only: not offered', await g(`S('#print-what-area').hidden`));
   await ev(`S('#dlg-print').close()`);
 
   ok('page numbers are in the site styles and in saved files', await g(`/@bottom-right\\s*{[^}]*counter\\(page\\)[^}]*counter\\(pages\\)/.test(appStyles())`));

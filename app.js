@@ -447,7 +447,15 @@ function renderNav() {
   },
     h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, p.icon),
     h('span', { class: 'nav-label' }, p.title))));
+  showUnsaved();
+}
+
+/** Make the save button stand out, in colour and words, while the file is behind. */
+function showUnsaved() {
   $('dirty-note').hidden = !state.dirty;
+  $('btn-save').classList.toggle('unsaved', state.dirty);
+  $('btn-save').textContent = state.dirty && state.saved ? 'Save changes' : 'Save file';
+  $('btn-save').title = state.dirty ? 'You have changes that are not in your saved file yet' : '';
 }
 
 /**
@@ -614,7 +622,7 @@ function focusLastCard() {
 }
 
 function markDirty() {
-  if (!state.dirty) { state.dirty = true; $('dirty-note').hidden = false; }
+  if (!state.dirty) { state.dirty = true; showUnsaved(); }
   saveDraft();
 }
 
@@ -1179,7 +1187,7 @@ function showReader() {
       button('✏️ Edit', showEditor, state.dirty ? '' : 'primary'),
       button('🖨️ Print / PDF', openPrintDialog),
       cf ? button('📇 Download contacts', downloadKeptContacts) : null,
-      state.dirty ? button('Save file', openSaveDialog, 'primary') : null,
+      state.dirty ? button('Save changes', openSaveDialog, 'primary unsaved') : null,
       isEncrypted(embeddedFile) ? button('Lock', lockFile, 'ghost') : null),
     state.dirty ? h('p', { class: 'check warn' }, 'You have changes that are not saved to the file yet.') : '',
     h('div', { class: 'how version-view' }, readerParts(state.data, state.saved?.savedAt)),
@@ -2074,14 +2082,16 @@ const FIRST_STEPS = [
 
 /**
  * Every filled-in section, read-only, for printing. newPage is asked once per
- * section, in order, whether that section starts on a new page.
+ * section, in order, whether that section starts on a new page. include says
+ * whether a section is wanted at all.
  */
-function documentParts(d, qr = false, newPage = () => false) {
+function documentParts(d, qr = false, newPage = () => false, include = () => true) {
   const has = v => String(v ?? '').trim() !== '';
   const parts = [];
   const heading = (s, title) => h('h2', { class: newPage(s.id) ? 'pv-new-page' : null }, title);
 
   for (const s of SCHEMA) {
+    if (!include(s.id)) continue;
     const v = d[s.id];
     if (s.repeat) {
       const items = v.filter(item => s.fields.some(f => has(item[f.k])));
@@ -2155,7 +2165,19 @@ function printedSections(d) {
   return SCHEMA.filter(s => ids.includes(s.id));
 }
 
-const ownPageBoxes = () => [...$('own-list').querySelectorAll('input')];
+const whatBoxes = () => [...$('what-list').querySelectorAll('input[name="what"]')];
+const ownPageBoxes = () => [...$('what-list').querySelectorAll('input[name="own"]')];
+
+/** Is this section wanted in the printed copy? "steps" is the first steps list. */
+function printsSection(id) {
+  return !$('print-some').checked || whatBoxes().some(b => b.value === id && b.checked);
+}
+
+/** Leaving out "People to inform" also turns off the sheet with the same people on it. */
+function onWhatChanged(e) {
+  if (e.target.name === 'what' && e.target.value === 'contacts' && !e.target.checked) $('print-sheet').checked = false;
+  updatePrintOptions();
+}
 
 function updatePrintOptions() {
   const cf = state.data.contactsFile;
@@ -2163,11 +2185,15 @@ function updatePrintOptions() {
   const only = sheet && $('sheet-only').checked;
   $('sheet-options').hidden = !sheet;
   $('sheet-scopes').hidden = !cf;
-  $('print-qr-area').hidden = only || !state.data.contacts.some(c => contactQr(c));
+  $('print-what-area').hidden = only || !whatBoxes().length;
+  $('what-options').hidden = !$('print-some').checked;
+  $('what-toggle').textContent = whatBoxes().some(b => b.checked) ? 'Leave all out' : 'Print all';
+  ownPageBoxes().forEach(b => { b.disabled = !printsSection(b.value); });
+  $('own-toggle').textContent = ownPageBoxes().some(b => b.checked) ? 'No own pages' : 'Give each its own page';
+  const nothing = $('print-some').checked && !whatBoxes().some(b => b.checked);
+  $('print-go').disabled = nothing && !sheet && !(cf && $('print-all').checked);
+  $('print-qr-area').hidden = only || !printsSection('contacts') || !state.data.contacts.some(c => contactQr(c));
   $('print-all-area').hidden = only || !cf;
-  $('print-own-area').hidden = only || !ownPageBoxes().length;
-  $('own-options').hidden = !$('print-own').checked;
-  $('own-toggle').textContent = ownPageBoxes().some(b => b.checked) ? 'Untick all' : 'Tick all';
   if (sheet) {
     const n = sheetPeople(sheetScope()).length, pages = Math.ceil((n + 4) / 20); // the heading takes one row of the first page
     $('sheet-size').textContent = `${n} ${n === 1 ? 'contact' : 'contacts'}, about ${pages} ${pages === 1 ? 'page' : 'pages'}.`;
@@ -2187,9 +2213,12 @@ function openPrintDialog() {
   document.querySelector(`input[name="sheet-scope"][value="${people ? 'people' : 'all'}"]`).checked = true;
   $('print-qr').checked = false;
   $('print-all').checked = false;
-  $('print-own').checked = false;
-  $('own-list').replaceChildren(...printedSections(state.data).map(s => h('label', {},
-    h('input', { type: 'checkbox', value: s.id, checked: true }), ' ' + s.title)));
+  const sections = printedSections(state.data);
+  const box = (id, title) => h('div', { class: 'what-row' },
+    h('label', {}, h('input', { type: 'checkbox', name: 'what', value: id, checked: true }), title),
+    h('label', { class: 'own' }, h('input', { type: 'checkbox', name: 'own', value: id, 'aria-label': 'Own page: ' + title }), 'Own page'));
+  $('what-list').replaceChildren(...(sections.length ? [box('steps', 'First steps for my family')] : []), ...sections.map(s => box(s.id, s.title)));
+  document.querySelector('input[name="print-what"][value="all"]').checked = true;
   $('print-all-count').textContent = cf ? (cf.count === 1 ? 'the 1 contact' : `all ${cf.count} contacts`) : '';
   updatePrintOptions();
   $('dlg-print').showModal();
@@ -2215,21 +2244,22 @@ function buildPrintView() {
     return;
   }
   // A section with its own pages starts on a new page, and so does whatever follows it.
-  const own = new Set($('print-own').checked ? ownPageBoxes().filter(b => b.checked).map(b => b.value) : []);
-  let previous = null;
+  const own = new Set($('print-some').checked ? ownPageBoxes().filter(b => b.checked).map(b => b.value) : []);
+  const steps = printsSection('steps');
+  let previous = steps ? 'steps' : null;
   const newPage = id => {
-    const yes = own.has(id) || own.has(previous);
+    const yes = previous !== null && (own.has(id) || own.has(previous)); // the first thing follows the title
     previous = id;
     return yes;
   };
   const parts = [
     h('h1', {}, 'Final wishes of ' + (d.me.fullName || '—')),
     h('p', { class: 'pv-meta' }, 'Printed ' + new Date().toLocaleDateString() + ' · This copy is not encrypted. Keep it safe.'),
-    h('h2', {}, 'First steps for my family'),
-    h('ol', {}, FIRST_STEPS.map(s => h('li', {}, s))),
-    ...documentParts(d, $('print-qr').checked, newPage),
+    whatBoxes().some(b => !printsSection(b.value)) ? h('p', { class: 'pv-meta' }, 'This copy has only some of the sections. It is not the full document.') : '',
+    ...(steps ? [h('h2', {}, 'First steps for my family'), h('ol', {}, FIRST_STEPS.map(s => h('li', {}, s)))] : []),
+    ...documentParts(d, $('print-qr').checked, newPage, printsSection),
   ];
-  if (d.contactsFile) {
+  if (d.contactsFile && (printsSection('contacts') || $('print-all').checked)) {
     const all = $('print-all').checked;
     parts.push(h('h2', { class: newPage('contactsFile') ? 'pv-new-page' : null }, all ? 'All contacts' : 'Contacts file'));
     if (all) parts.push(allContactsTable(d.contactsFile));
@@ -2393,7 +2423,15 @@ $('history-back-top').addEventListener('click', showHistoryList);
 $('history-clear').addEventListener('click', clearHistory);
 $('dlg-history').addEventListener('close', () => $('history-body').replaceChildren());
 $('btn-print').addEventListener('click', openPrintDialog);
-['print-sheet', 'sheet-only', 'print-own', 'own-list'].forEach(id => $(id).addEventListener('change', updatePrintOptions));
+['print-sheet', 'sheet-only', 'print-all'].forEach(id => $(id).addEventListener('change', updatePrintOptions));
+document.querySelectorAll('input[name="print-what"]').forEach(r => r.addEventListener('change', updatePrintOptions));
+$('what-list').addEventListener('change', onWhatChanged);
+$('what-toggle').addEventListener('click', () => {
+  const tick = !whatBoxes().some(b => b.checked);
+  whatBoxes().forEach(b => { b.checked = tick; });
+  if (!tick) $('print-sheet').checked = false;
+  updatePrintOptions();
+});
 $('own-toggle').addEventListener('click', () => {
   const tick = !ownPageBoxes().some(b => b.checked);
   ownPageBoxes().forEach(b => { b.checked = tick; });
