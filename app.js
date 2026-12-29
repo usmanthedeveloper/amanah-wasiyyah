@@ -453,20 +453,36 @@ function renderNav() {
 }
 
 /**
- * On phones the menu is a row that scrolls sideways. Bring the chosen tab to the
- * middle, so the ones before and after it can be seen. Only when the choice
- * changes, so a row someone is scrolling by hand is left alone.
+ * On phones the menu is a row that scrolls sideways or, with the phone turned
+ * sideways, a short list on the left. Bring the chosen tab to the middle, so the
+ * ones before and after it can be seen. Only when the choice changes, so a menu
+ * someone is scrolling by hand is left alone.
  */
 let centredTab = null;
 function centreTab() {
   const chosen = state.help || state.current;
   const row = document.querySelector('.sidebar'), tab = row.querySelector('.nav-item.active');
-  if (!tab || chosen === centredTab || row.scrollWidth <= row.clientWidth) return;
+  const list = matchMedia('(min-width: 761px) and (max-height: 500px) and (pointer: coarse)').matches;
+  // The top bar can be two lines tall here; fit the list under it so its last tabs are not cut off.
+  const bar = document.querySelector('.topbar').offsetHeight;
+  row.style.top = list ? bar + 'px' : '';
+  row.style.maxHeight = list ? innerHeight - bar + 'px' : '';
+  if (!tab || chosen === centredTab || !(list || row.scrollWidth > row.clientWidth)) return;
   const jump = centredTab === null || matchMedia('(prefers-reduced-motion: reduce)').matches;
   centredTab = chosen;
   const r = row.getBoundingClientRect(), t = tab.getBoundingClientRect();
-  row.scrollTo({ left: row.scrollLeft + t.left + t.width / 2 - r.left - r.width / 2, behavior: jump ? 'auto' : 'smooth' });
+  row.scrollTo({
+    left: list ? 0 : row.scrollLeft + t.left + t.width / 2 - r.left - r.width / 2,
+    top: list ? row.scrollTop + t.top + t.height / 2 - r.top - r.height / 2 : 0,
+    behavior: jump ? 'auto' : 'smooth',
+  });
 }
+// Turning the phone swaps the row and the list, so centre again.
+matchMedia('(orientation: portrait)').addEventListener('change', () => {
+  if ($('editor').hidden) return;
+  centredTab = null;
+  centreTab();
+});
 
 /** Make the save button stand out, in colour and words, while the file is behind. */
 function showUnsaved() {
