@@ -1532,6 +1532,7 @@ function openSaveDialog() {
   $('save-pass2').type = 'password';
   $('btn-toggle-pass').textContent = 'Show';
   updateStrength();
+  updateMatch();
   $('btn-save-copy').hidden = !state.fileHandle;
   $('save-intro').textContent = state.fileHandle
     ? `This updates “${state.fileHandle.name}”. To leave it as it is, save as a new file instead.`
@@ -1563,6 +1564,21 @@ function updateStrength() {
   else { label = 'Strong'; cls = 'good'; }
   el.textContent = label;
   el.className = 'strength ' + cls;
+}
+
+/**
+ * Says whether the two boxes match, while typing. A wrong letter shows at once;
+ * a repeat that is right so far but unfinished is only called wrong after
+ * leaving the box.
+ */
+function updateMatch(finished = false) {
+  const p1 = $('save-pass').value, p2 = $('save-pass2').value;
+  const el = $('pass-match');
+  const same = p1 === p2;
+  const wrong = !same && (finished || !p1.startsWith(p2));
+  el.textContent = !p2 ? '' : same ? '✓ The two passphrases match' : wrong ? '✗ The two passphrases do not match' : '';
+  el.className = 'strength ' + (same ? 'good' : 'bad');
+  if (p2) $('save-error').textContent = ''; // an older message no longer applies
 }
 
 function generatePassphrase() {
@@ -2465,7 +2481,9 @@ $('btn-save-copy').addEventListener('click', e => doSave(e, true));
 $('form-open').addEventListener('submit', doOpen);
 document.querySelectorAll('[data-close]').forEach(b =>
   b.addEventListener('click', () => b.closest('dialog').close()));
-$('save-pass').addEventListener('input', updateStrength);
+$('save-pass').addEventListener('input', () => { updateStrength(); updateMatch(true); });
+$('save-pass2').addEventListener('input', () => updateMatch());
+$('save-pass2').addEventListener('change', () => updateMatch(true)); // left the box
 document.querySelectorAll('input[name="protect"]').forEach(r => r.addEventListener('change', updateSaveMode));
 $('btn-toggle-pass').addEventListener('click', () => {
   const show = $('save-pass').type === 'password';
@@ -2479,6 +2497,7 @@ $('btn-generate').addEventListener('click', () => {
   $('save-pass').type = $('save-pass2').type = 'text';
   $('btn-toggle-pass').textContent = 'Hide';
   updateStrength();
+  updateMatch();
   $('save-error').textContent = 'Write this passphrase down now and keep it safe. Then type it again under “Repeat passphrase”.';
 });
 

@@ -29,4 +29,15 @@ export default async ({ base, ev, g, until, ok, nav, nat, natv, save, open, rd }
  ok('cannot save until it is typed again',await g(`!lastBlob&&S('#dlg-save').open&&S('#save-error').textContent!==''`));
  await ev(`S('#save-pass2').value=S('#save-pass').value;S('#btn-do-save').click()`);await until(`!S('#dlg-save').open`);
  ok('then it saves',await g(`!!lastBlob`));
+ // The two boxes are compared while typing.
+ await ev(`S('#btn-save').click();S('input[name=protect][value=encrypt]').click()`);
+ const say=()=>g(`S('#pass-match').textContent`), type=(id,v)=>ev(`setv(S('${id}'),'${v}')`);
+ await type('#save-pass','green-river');ok('nothing said before the second box is used',await say()==='');
+ await type('#save-pass2','green');ok('right so far: not called wrong yet',await say()==='');
+ await type('#save-pass2','greet');ok('wrong letter: says so at once',(await say()).includes('do not match'));
+ await type('#save-pass2','green-river');ok('finished and right: says they match',(await say()).includes('✓'));
+ await type('#save-pass2','green-riv');await ev(`S('#save-pass2').dispatchEvent(new Event('change'))`);ok('left the box too early: says so',(await say()).includes('do not match'));
+ await type('#save-pass2','green-river');await type('#save-pass','green-river2');ok('first box changed afterwards: says so',(await say()).includes('do not match'));
+ await ev(`S('#btn-generate').click()`);ok('suggesting again clears it',await say()==='');
+ await ev(`S('#dlg-save').close();S('#btn-save').click()`);ok('fresh next time',await say()==='');await ev(`S('#dlg-save').close()`);
 };
